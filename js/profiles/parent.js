@@ -146,6 +146,8 @@ export function renderParent(root, ctx) {
     const learned = countLearned(profile);
     const solved = countSolved(profile);
     const stars = totalStars(profile);
+    const totalPuzzles = PUZZLES.length;
+    const totalStarsMax = PUZZLES.length * 3;
     const badges = earnedBadgeList(profile);
     const ownedIds = new Set(badges.map((b) => b.id));
     const week = buildWeek(profile.history);
@@ -176,16 +178,17 @@ export function renderParent(root, ctx) {
       const lessonDone = !!lessonState?.completed;
       const lessonTotal = lessonState?.total || LESSONS.find((l) => l.id === id)?.quiz.length || 3;
       const lessonBest = lessonState?.bestScore ?? 0;
-      const puzzle = PUZZLES.find((p) => p.machineId === id);
-      const puzzleState = puzzle ? profile.puzzles?.[puzzle.id] : null;
-      const puzzleSolved = !!puzzleState?.solved;
+      const machinePuzzles = PUZZLES.filter((p) => p.machineId === id);
+      const puzzleSolvedCount = machinePuzzles.filter((p) => !!profile.puzzles?.[p.id]?.solved).length;
+      const machineStars = machinePuzzles.reduce((sum, p) => sum + (profile.puzzles?.[p.id]?.bestStars || 0), 0);
+      const machinePuzzleSolved = puzzleSolvedCount > 0;
       return `<div class="pmp-row" data-testid="parent-machine-progress-${id}">
         <span class="parent-row-icon">${machineIcon(id, { size: 40 })}</span>
         <div class="grow">
           <strong>${esc(meta.name)}</strong>
           <div class="pmp-parts">
             <span class="pmp-part ${lessonDone ? 'is-done' : 'is-todo'}" data-testid="parent-progress-lesson-${id}">${icon(lessonDone ? 'check' : 'book', { size: 13 })} Lesson: ${lessonDone ? `done, best ${lessonBest}/${lessonTotal}` : 'not yet'}</span>
-            <span class="pmp-part ${puzzleSolved ? 'is-done' : 'is-todo'}" data-testid="parent-progress-puzzle-${id}">${icon(puzzleSolved ? 'check' : 'puzzle', { size: 13 })} ${puzzleSolved ? `Puzzle: ${puzzleState.bestStars || 0} of 3 stars` : 'Puzzle: not yet'}</span>
+            <span class="pmp-part ${machinePuzzleSolved ? 'is-done' : 'is-todo'}" data-testid="parent-progress-puzzle-${id}">${icon(machinePuzzleSolved ? 'check' : 'puzzle', { size: 13 })} Puzzles: ${puzzleSolvedCount}/${machinePuzzles.length} solved · ${machineStars} of ${machinePuzzles.length * 3} stars</span>
           </div>
         </div>
       </div>`;
@@ -282,9 +285,9 @@ export function renderParent(root, ctx) {
           <span class="pill pill-sun">${icon('trophy', { size: 13 })} ${badges.length}/${BADGES.length} badges</span>
         </div>
         <div class="parent-stats">
-          <div><strong>${learned}/6</strong><span>Machines learned</span></div>
-          <div><strong>${solved}/6</strong><span>Puzzles solved</span></div>
-          <div><strong>${stars}/${PUZZLES.length * 3}</strong><span>Stars earned</span></div>
+          <div><strong>${learned}/${MACHINE_ORDER.length}</strong><span>Machines learned</span></div>
+          <div><strong>${solved}/${totalPuzzles}</strong><span>Puzzles solved</span></div>
+          <div><strong>${stars}/${totalStarsMax}</strong><span>Stars earned</span></div>
           <div><strong>${profile.coins}</strong><span>Coins saved</span></div>
         </div>
       </section>
