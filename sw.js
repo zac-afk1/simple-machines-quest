@@ -1,7 +1,7 @@
 // Offline cache for Simple Machines Quest. No network calls are needed after the first load.
 // Bump CACHE_VERSION whenever any shipped file changes so phones fetch the new version.
 
-const CACHE_VERSION = 'smq-v7';
+const CACHE_VERSION = 'smq-v8';
 
 const ASSETS = [
   './',
