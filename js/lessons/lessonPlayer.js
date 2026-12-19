@@ -6,6 +6,7 @@ import { icon } from '../core/icons.js';
 import { esc, confetti } from '../core/ui.js';
 import { getLesson, getNextLessonId } from './index.js';
 import { getBadge } from '../rewards/badges.js';
+import { buildSlideSpeechText, createReadAloud, readAloudButtonHTML } from './readaloud.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -24,6 +25,7 @@ export function renderLessonPlayer(root, ctx, lessonId) {
   let selected = null;
   let result = null;
   let lastScore = 0;
+  const reader = createReadAloud();
 
   const profile = ctx.profile;
 
@@ -53,6 +55,7 @@ export function renderLessonPlayer(root, ctx, lessonId) {
   }
 
   function drawSlides() {
+    reader.stop();
     const slide = lesson.slides[slideIndex];
     const isLast = slideIndex === lesson.slides.length - 1;
     root.innerHTML = shell(`
@@ -67,6 +70,7 @@ export function renderLessonPlayer(root, ctx, lessonId) {
           <p class="art-caption">${esc(slide.caption)}</p>
         </div>
         <p class="lesson-text">${esc(slide.text)}</p>
+        ${readAloudButtonHTML()}
       </div>
       <div class="lesson-actions">
         <button type="button" class="btn btn-primary btn-lg btn-block" data-testid="lesson-slide-next">
@@ -76,8 +80,12 @@ export function renderLessonPlayer(root, ctx, lessonId) {
       </div>
     `);
 
+    const readBtn = root.querySelector('[data-testid="lesson-readaloud"]');
+    if (readBtn) reader.mount(readBtn, buildSlideSpeechText(slide));
+
     root.querySelector('[data-testid="lesson-back"]').addEventListener('click', () => {
       audio.playSfx('tap');
+      reader.stop();
       ctx.navigate('#/learn');
     });
     root.querySelector('[data-testid="lesson-slide-next"]').addEventListener('click', () => {
@@ -107,6 +115,7 @@ export function renderLessonPlayer(root, ctx, lessonId) {
   }
 
   function drawQuiz() {
+    reader.stop();
     const q = lesson.quiz[quizIndex];
     const locked = selected !== null;
     const isLast = quizIndex === lesson.quiz.length - 1;
@@ -196,6 +205,7 @@ export function renderLessonPlayer(root, ctx, lessonId) {
   }
 
   function drawResult() {
+    reader.stop();
     const total = lesson.quiz.length;
     const heading =
       lastScore === total
@@ -276,5 +286,5 @@ export function renderLessonPlayer(root, ctx, lessonId) {
   }
 
   drawSlides();
-  return null;
+  return () => reader.destroy();
 }
