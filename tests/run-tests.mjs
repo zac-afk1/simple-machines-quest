@@ -177,7 +177,7 @@ try {
   await step('puzzle log-jam: concept first, wrong machine costs a star, lever solve gives 2 stars', async () => {
     await page.click(T('nav-puzzles'));
     await page.waitForSelector(T('puzzles-screen'));
-    assert.equal(await page.locator('[data-testid^="puzzle-card-"]').count(), 6);
+    assert.equal(await page.locator('[data-testid^="puzzle-card-"]').count(), 18);
     await page.click(T('puzzle-card-log-jam'));
     await page.waitForSelector(T('puzzle-concept'));
     assert.ok((await text(T('puzzle-concept'))).length > 80);
@@ -359,7 +359,7 @@ try {
     const card = await text(T('parent-kid-card'));
     assert.ok(card.includes('2/6'), `machines learned in: ${card}`);
     assert.ok(card.includes('1/6'), 'puzzles solved');
-    assert.ok(card.includes('2/18'), 'stars earned');
+    assert.ok(card.includes('2/54'), 'stars earned');
     assert.ok(card.includes('5/12'), 'badges');
     assert.ok((await text(T('parent-machine-lever'))).includes('Quiz best 2/3'));
     assert.ok((await text(T('parent-puzzle-log-jam'))).includes('Solved after 1 wrong try'));
@@ -370,7 +370,7 @@ try {
     await page.waitForTimeout(200);
     const leoCard = await text(T('parent-kid-card'));
     assert.ok(leoCard.includes('0/6'), 'Leo starts at zero');
-    assert.ok(leoCard.includes('0/18'), 'Leo has no stars');
+    assert.ok(leoCard.includes('0/54'), 'Leo has no stars');
   });
 
   await step('mute toggles, save persists across reload, and sound turns back on', async () => {
