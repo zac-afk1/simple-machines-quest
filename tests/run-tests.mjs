@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { MACHINE_ORDER } from '../js/core/machines.js';
+import { LESSONS } from '../js/lessons/index.js';
 import { PUZZLES } from '../js/puzzles/puzzleData.js';
 
 let chromium;
@@ -107,7 +108,7 @@ try {
   await step('lever lesson: 3 slides, 3 quiz questions, wrong-answer coaching, +5 coins', async () => {
     await page.click(T('nav-learn'));
     await page.waitForSelector(T('learn-screen'));
-    assert.equal(await page.locator('[data-testid^="lesson-card-"]').count(), MACHINE_ORDER.length);
+    assert.equal(await page.locator('[data-testid^="lesson-card-"]').count(), LESSONS.length);
     await page.click(T('lesson-card-lever'));
     await page.waitForSelector(T('lesson-screen'));
     assert.equal(await text('.lesson-step-label'), '1 / 6');
