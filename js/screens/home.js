@@ -65,7 +65,7 @@ export function renderHome(root, ctx) {
 
   const collection = MACHINE_ORDER.map((id) => {
     const meta = MACHINE_LIST.find((m) => m.id === id);
-    const done = !!profile.lessons?.[id]?.completed;
+    const done = LESSONS.some((lesson) => (lesson.machineId || lesson.id) === id && !!profile.lessons?.[lesson.id]?.completed);
     return `<button type="button" class="collection-item${done ? ' is-done' : ''}" data-nav="#/lesson/${id}" data-testid="home-machine-${id}" style="--soft:${meta.soft};--c:${meta.color}" aria-label="${esc(meta.name)}: ${done ? 'learned' : 'not learned yet'}. Open lesson.">
       <span class="collection-icon">${machineIcon(id, { size: 46 })}</span>
       <span class="collection-name">${esc(meta.shortName)}</span>
