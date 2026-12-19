@@ -4,6 +4,8 @@
 // Install Playwright first if needed: npm install --no-save playwright && npx playwright install chromium
 
 import assert from 'node:assert/strict';
+import { MACHINE_ORDER } from '../js/core/machines.js';
+import { PUZZLES } from '../js/puzzles/puzzleData.js';
 
 let chromium;
 try {
@@ -97,7 +99,7 @@ try {
   const kidId = (await saved()).profiles[0].id;
 
   await step('home shows six machines and the next action', async () => {
-    assert.equal(await page.locator('[data-testid^="home-machine-"]').count(), 6);
+    assert.equal(await page.locator('[data-testid^="home-machine-"]').count(), MACHINE_ORDER.length);
     assert.ok((await text(T('home-next-action'))).length > 3);
     assert.equal(await page.locator('[data-testid^="nav-"]').count(), 5);
   });
@@ -105,7 +107,7 @@ try {
   await step('lever lesson: 3 slides, 3 quiz questions, wrong-answer coaching, +5 coins', async () => {
     await page.click(T('nav-learn'));
     await page.waitForSelector(T('learn-screen'));
-    assert.equal(await page.locator('[data-testid^="lesson-card-"]').count(), 6);
+    assert.equal(await page.locator('[data-testid^="lesson-card-"]').count(), MACHINE_ORDER.length);
     await page.click(T('lesson-card-lever'));
     await page.waitForSelector(T('lesson-screen'));
     assert.equal(await text('.lesson-step-label'), '1 / 6');
@@ -177,7 +179,7 @@ try {
   await step('puzzle log-jam: concept first, wrong machine costs a star, lever solve gives 2 stars', async () => {
     await page.click(T('nav-puzzles'));
     await page.waitForSelector(T('puzzles-screen'));
-    assert.equal(await page.locator('[data-testid^="puzzle-card-"]').count(), 18);
+    assert.equal(await page.locator('[data-testid^="puzzle-card-"]').count(), PUZZLES.length);
     await page.click(T('puzzle-card-log-jam'));
     await page.waitForSelector(T('puzzle-concept'));
     assert.ok((await text(T('puzzle-concept'))).length > 80);
@@ -357,9 +359,9 @@ try {
     await page.waitForTimeout(200);
     assert.equal(await page.locator(T('parent-kid-card')).getAttribute('data-kid'), kidId);
     const card = await text(T('parent-kid-card'));
-    assert.ok(card.includes('2/6'), `machines learned in: ${card}`);
-    assert.ok(card.includes('1/6'), 'puzzles solved');
-    assert.ok(card.includes('2/54'), 'stars earned');
+    assert.ok(card.includes(`2/${MACHINE_ORDER.length}`), `machines learned in: ${card}`);
+    assert.ok(card.includes(`1/${PUZZLES.length}`), 'puzzles solved');
+    assert.ok(card.includes(`2/${PUZZLES.length * 3}`), 'stars earned');
     assert.ok(card.includes('5/12'), 'badges');
     assert.ok((await text(T('parent-machine-lever'))).includes('Quiz best 2/3'));
     assert.ok((await text(T('parent-puzzle-log-jam'))).includes('Solved after 1 wrong try'));
@@ -370,7 +372,7 @@ try {
     await page.waitForTimeout(200);
     const leoCard = await text(T('parent-kid-card'));
     assert.ok(leoCard.includes('0/6'), 'Leo starts at zero');
-    assert.ok(leoCard.includes('0/54'), 'Leo has no stars');
+    assert.ok(leoCard.includes(`0/${PUZZLES.length * 3}`), 'Leo has no stars');
   });
 
   await step('mute toggles, save persists across reload, and sound turns back on', async () => {
@@ -439,7 +441,7 @@ try {
       assert.ok(styled.topH > 40, 'topbar is styled offline');
       assert.notEqual(styled.navDisplay, 'none');
       assert.notEqual(styled.bg, 'rgba(0, 0, 0, 0)');
-      assert.equal(await page.locator('[data-testid^="home-machine-"]').count(), 6);
+      assert.equal(await page.locator('[data-testid^="home-machine-"]').count(), MACHINE_ORDER.length);
       await page.click(T('nav-learn'));
       await page.waitForSelector(T('learn-screen'));
       await page.click(T('lesson-card-lever'));
