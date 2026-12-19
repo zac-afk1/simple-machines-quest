@@ -4,24 +4,10 @@
 // never blocks this button.
 
 const CALM_RATE = 0.85; // Slower than the default rate of 1. A kid is listening.
-const FRIENDLY_PITCH = 1.05;
 const FALLBACK_LANG = 'en-US';
 
-// Friendly-sounding voices first when the phone offers them.
-const PREFERRED_VOICE_NAMES = [
-  'Samantha',
-  'Karen',
-  'Moira',
-  'Tessa',
-  'Fiona',
-  'Serena',
-  'Google US English',
-  'Google UK English Female',
-  'Microsoft Aria',
-  'Microsoft Jenny',
-  'Microsoft Zira',
-  'Microsoft Susan',
-];
+export const VOICE_STORAGE_KEY = 'smq.voice.v1';
+export const SAMPLE_VOICE_LINE = "Hi, I'm a simple machine. Let's see how I work!";
 
 function speechSynth() {
   if (typeof window === 'undefined') return null;
@@ -55,21 +41,120 @@ export function hasSpeechVoice() {
   return speechSupported();
 }
 
-/** Pick a friendly English voice when one exists; otherwise the best available voice. */
+/** Keep for compatibility: pick a friendly English voice when one exists. */
 export function pickFriendlyVoice(voices) {
   const list = (Array.isArray(voices) ? voices : []).filter(Boolean);
   if (!list.length) return null;
   const english = list.filter((voice) => /^en(-|$)/i.test(String(voice.lang || '').replace('_', '-')));
   const pool = english.length ? english : list;
-  for (const wanted of PREFERRED_VOICE_NAMES) {
-    const match = pool.find((voice) => String(voice.name || '').toLowerCase().includes(wanted.toLowerCase()));
-    if (match) return match;
-  }
   const natural = pool.find((voice) => /natural|neural|female/i.test(String(voice.name || '')));
   if (natural) return natural;
   const local = pool.find((voice) => voice.localService);
   if (local) return local;
   return pool.find((voice) => voice.default) || pool[0];
+}
+
+/** Filter a voice list to English voices. */
+export function englishVoices(voices) {
+  const list = Array.isArray(voices) ? voices : speechVoices();
+  return (list || []).filter((voice) => {
+    if (!voice) return false;
+    return /^en(-|$)/i.test(String(voice.lang || '').replace('_', '-'));
+  });
+}
+
+/** Read the saved voice choice from localStorage. Returns {name, lang} or null. */
+export function loadSavedVoice() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(VOICE_STORAGE_KEY);
+    if (!raw) return null;
+    // Support a plain string value too.
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      parsed = null;
+    }
+    if (parsed && typeof parsed === 'object' && parsed.name) {
+      return { name: String(parsed.name), lang: parsed.lang ? String(parsed.lang) : '' };
+    }
+    if (typeof parsed === 'string' && parsed && parsed !== 'default' && parsed !== 'null') {
+      return { name: parsed, lang: '' };
+    }
+    if (typeof raw === 'string' && raw && !raw.startsWith('{') && raw !== 'default' && raw !== 'null') {
+      return { name: raw, lang: '' };
+    }
+    return null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Save a voice choice. Pass null (or a voice with no name) for the phone default. */
+export function saveVoiceChoice(voice) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!voice || !voice.name) {
+      window.localStorage.removeItem(VOICE_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(VOICE_STORAGE_KEY, JSON.stringify({ name: String(voice.name), lang: voice.lang ? String(voice.lang) : '' }));
+  } catch (err) {
+    // Never break the lesson over a storage error.
+  }
+}
+
+// Aliases used by callers that prefer a different name.
+export const setSavedVoice = saveVoiceChoice;
+export const getSavedVoice = loadSavedVoice;
+
+/** Find the saved voice in a list (or the phone's current list). Returns the voice object or null. */
+export function findSavedVoice(voices) {
+  const saved = loadSavedVoice();
+  if (!saved) return null;
+  const list = Array.isArray(voices) ? voices : speechVoices();
+  return (list || []).find((voice) => voice && voice.name === saved.name && (!saved.lang || voice.lang === saved.lang)) || null;
+}
+
+/** Resolve the voice to use for reading: the saved one if available, else null (phone default). */
+export function chosenVoice() {
+  const saved = loadSavedVoice();
+  if (!saved) return null;
+  const voice = findSavedVoice(speechVoices());
+  return voice || null;
+}
+
+/** Cancel any in-progress speech. */
+export function cancelSpeech() {
+  const synth = speechSynth();
+  if (!synth) return;
+  try {
+    if (synth.speaking || synth.pending) synth.cancel();
+  } catch (err) {
+    // A failed cancel must never break the app.
+  }
+}
+
+/** Speak a sample line in the given voice (or the phone default when null). */
+export function speakSample(voice) {
+  const synth = speechSynth();
+  if (!synth || !speechSupported()) return;
+  cancelSpeech();
+  try {
+    const utter = new window.SpeechSynthesisUtterance(SAMPLE_VOICE_LINE);
+    if (voice) {
+      utter.voice = voice;
+      if (voice.lang) utter.lang = voice.lang;
+    } else {
+      utter.lang = FALLBACK_LANG;
+    }
+    utter.rate = CALM_RATE;
+    utter.volume = 1;
+    synth.speak(utter);
+  } catch (err) {
+    // Never break the picker over a speak error.
+  }
 }
 
 /**
@@ -188,9 +273,9 @@ export function createReadAloud() {
     const synth = speechSynth();
     if (!synth || !speechSupported() || !textToRead) return;
     const utter = new window.SpeechSynthesisUtterance(textToRead);
-    // Read the voice list again right before speaking, so a late voiceschanged
-    // result is used once the phone reports its voices.
-    const voice = pickFriendlyVoice(speechVoices());
+    // Use the saved voice if the user picked one; otherwise leave voice unset
+    // so the phone uses its own default voice (only set the language).
+    const voice = chosenVoice();
     if (voice) {
       utter.voice = voice;
       if (voice.lang) utter.lang = voice.lang;
@@ -198,7 +283,6 @@ export function createReadAloud() {
       utter.lang = FALLBACK_LANG;
     }
     utter.rate = CALM_RATE;
-    utter.pitch = FRIENDLY_PITCH;
     utter.volume = 1;
     utter.onstart = () => {
       if (utterance !== utter) return;
