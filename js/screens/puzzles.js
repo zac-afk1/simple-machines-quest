@@ -3,7 +3,7 @@
 import { icon, machineIcon } from '../core/icons.js';
 import { MACHINES } from '../core/machines.js';
 import { esc, pageHeader, starsHtml } from '../core/ui.js';
-import { PUZZLES } from '../puzzles/puzzleData.js';
+import { PUZZLES, getUnlockRequirement, isPuzzleUnlocked } from '../puzzles/puzzleData.js';
 import { countSolved, totalStars } from '../rewards/rewards.js';
 
 export function renderPuzzleMap(root, ctx) {
@@ -16,7 +16,9 @@ export function renderPuzzleMap(root, ctx) {
     const state = profile.puzzles?.[puzzle.id];
     const isSolved = !!state?.solved;
     const lessonDone = !!profile.lessons?.[puzzle.machineId]?.completed;
-    return `<button type="button" class="puzzle-card card" data-nav="#/puzzle/${puzzle.id}" data-testid="puzzle-card-${puzzle.id}" style="--c:${meta.color};--soft:${meta.soft}">
+    const locked = !isPuzzleUnlocked(profile, puzzle.id);
+    const prev = locked ? getUnlockRequirement(puzzle.id) : null;
+    return `<button type="button" class="puzzle-card card${locked ? ' is-locked' : ''}" ${locked ? 'disabled aria-disabled="true"' : `data-nav="#/puzzle/${puzzle.id}"`} data-testid="puzzle-card-${puzzle.id}" data-locked="${locked}" style="--c:${meta.color};--soft:${meta.soft}">
       <div class="puzzle-thumb">${puzzle.scene()}</div>
       <div class="puzzle-card-body">
         <div class="puzzle-card-top">
@@ -26,7 +28,7 @@ export function renderPuzzleMap(root, ctx) {
         <h2 class="puzzle-card-title">${esc(puzzle.title)}</h2>
         <p class="puzzle-card-sub">${esc(puzzle.sceneTitle)} · ${esc(puzzle.mission)}</p>
         <div class="puzzle-card-foot">
-          ${isSolved ? `<span class="puzzle-state is-solved">${icon('check', { size: 16 })} Solved</span>` : `<span class="puzzle-state">${lessonDone ? 'Lesson done! Ready to play' : 'Quick idea first, then play'} ${icon('play', { size: 15 })}</span>`}
+          ${locked ? `<span class="puzzle-state is-locked">${icon('lock', { size: 16 })} Solve "${esc(prev?.title || 'the first puzzle')}" first</span>` : isSolved ? `<span class="puzzle-state is-solved">${icon('check', { size: 16 })} Solved</span>` : `<span class="puzzle-state">${lessonDone ? 'Lesson done! Ready to play' : 'Quick idea first, then play'} ${icon('play', { size: 15 })}</span>`}
           <span class="puzzle-card-machine">${machineIcon(puzzle.machineId, { size: 30 })}</span>
         </div>
       </div>

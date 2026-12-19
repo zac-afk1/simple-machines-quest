@@ -5,7 +5,8 @@ import * as audio from '../core/audio.js';
 import { icon, machineIcon } from '../core/icons.js';
 import { MACHINES, MACHINE_ORDER } from '../core/machines.js';
 import { esc, confetti } from '../core/ui.js';
-import { getPuzzle, getNextPuzzleId, PUZZLE_MAP } from './puzzleData.js';
+import { getPuzzle, getNextPuzzleId, isPuzzleUnlocked, PUZZLE_MAP } from './puzzleData.js';
+import { checkSetup, hasSetupChoice, setupSpots } from './setupRules.js';
 import { getBadge } from '../rewards/badges.js';
 
 function machineName(id) {
@@ -18,7 +19,13 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
     ctx.navigate('#/puzzles');
     return null;
   }
+  if (!isPuzzleUnlocked(ctx.profile, puzzle.id)) {
+    ctx.navigate('#/puzzles');
+    return null;
+  }
   const meta = MACHINES[puzzle.machineId];
+  // Extra levels ask the child to pick the right setup spot as well as the right machine.
+  const multiSpot = hasSetupChoice(puzzle);
   let phase = 'concept';
   let selected = null;
   let attempts = 0;
@@ -121,6 +128,15 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
 
   function renderPlaying() {
     phase = 'playing';
+    const spots = setupSpots(puzzle);
+    const spotsHtml = spots
+      .map(
+        (spot, index) => `<button type="button" class="puzzle-slot${multiSpot ? ' is-spot' : ''}" data-testid="puzzle-slot-${index}" data-spot="${index}" style="left:${(spot.x / 360) * 100}%;top:${(spot.y / 240) * 100}%" aria-label="${esc(spot.label || spot.caption || 'Place it here')}">
+          <span class="slot-ring">${icon('plus', { size: multiSpot ? 24 : 28 })}</span>
+          <span class="slot-caption">${esc(multiSpot ? spot.caption || 'Here' : 'Place it here')}</span>
+        </button>`,
+      )
+      .join('');
     root.innerHTML = `<div class="puzzle-player" data-testid="puzzle-screen" data-phase="playing" data-puzzle="${puzzle.id}" data-solved="false" data-attempts="0">
       <div class="puzzle-head">
         ${backButton()}
@@ -133,21 +149,18 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
 
       <div class="puzzle-stage" data-scene="${puzzle.id}" data-testid="puzzle-stage" data-solved="false">
         ${puzzle.scene()}
-        <button type="button" class="puzzle-slot" data-testid="puzzle-slot-0" style="left:${(puzzle.slot.x / 360) * 100}%;top:${(puzzle.slot.y / 240) * 100}%" aria-label="${esc(puzzle.slot.label)}">
-          <span class="slot-ring">${icon('plus', { size: 28 })}</span>
-          <span class="slot-caption">Place it here</span>
-        </button>
+        ${spotsHtml}
       </div>
 
       <div class="puzzle-feedback is-info" data-testid="puzzle-feedback" role="status" aria-live="polite">
         <span class="feedback-icon">${icon('bulb', { size: 19 })}</span>
-        <span>Pick a machine, then tap the glowing spot in the scene.</span>
+        <span>${multiSpot ? 'Pick a machine, then tap the best glowing spot in the scene.' : 'Pick a machine, then tap the glowing spot in the scene.'}</span>
       </div>
 
       <div class="tray-card card">
         <div class="tray-head">
           <h2>Pick a machine</h2>
-          <span class="tray-tip" data-testid="tray-tip">Then tap the spot.</span>
+          <span class="tray-tip" data-testid="tray-tip">${multiSpot ? 'Then tap the best spot.' : 'Then tap the spot.'}</span>
         </div>
         <div class="puzzle-tray" role="group" aria-label="Simple machines">
           ${MACHINE_ORDER.map(trayButton).join('')}
@@ -159,8 +172,8 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
 
     els = {
       stage: root.querySelector('[data-testid="puzzle-stage"]'),
-      slot: root.querySelector('[data-testid="puzzle-slot-0"]'),
-      ring: root.querySelector('[data-testid="puzzle-slot-0"] .slot-ring'),
+      slots: [...root.querySelectorAll('.puzzle-slot')],
+      rings: [...root.querySelectorAll('.puzzle-slot .slot-ring')],
       feedback: root.querySelector('[data-testid="puzzle-feedback"]'),
       trayTip: root.querySelector('[data-testid="tray-tip"]'),
       resultSlot: root.querySelector('[data-testid="puzzle-result-slot"]'),
@@ -171,7 +184,7 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
       ctx.navigate('#/puzzles');
     });
     root.querySelector('[data-testid="puzzle-hint"]').addEventListener('click', showHint);
-    els.slot.addEventListener('click', tryPlace);
+    els.slots.forEach((slotEl, index) => slotEl.addEventListener('click', () => tryPlace(index)));
     root.querySelectorAll('.tray-item').forEach((btn) => {
       btn.addEventListener('click', () => selectMachine(btn.dataset.machine));
     });
@@ -186,9 +199,19 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       btn.classList.toggle('is-hinted', hintShown && machine === puzzle.machineId && !solved);
     });
-    els.slot.classList.toggle('has-machine', !!selected);
-    els.ring.innerHTML = selected ? machineIcon(selected, { size: 40 }) : icon('plus', { size: 28 });
-    els.trayTip.textContent = selected ? 'Now tap the spot!' : 'Then tap the spot.';
+    els.slots.forEach((slotEl) => slotEl.classList.toggle('has-machine', !!selected));
+    els.rings.forEach((ring) => {
+      ring.innerHTML = selected
+        ? machineIcon(selected, { size: multiSpot ? 34 : 40 })
+        : icon('plus', { size: multiSpot ? 24 : 28 });
+    });
+    els.trayTip.textContent = selected
+      ? multiSpot
+        ? 'Now tap the best spot!'
+        : 'Now tap the spot!'
+      : multiSpot
+        ? 'Then tap the best spot.'
+        : 'Then tap the spot.';
   }
 
   function selectMachine(id) {
@@ -211,34 +234,40 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
     audio.playSfx('tap');
   }
 
-  function shakeSlot() {
-    if (!els) return;
-    els.slot.classList.remove('is-shaking');
+  function shakeSlot(index = 0) {
+    const target = els?.slots?.[index] || els?.slots?.[0];
+    if (!target) return;
+    target.classList.remove('is-shaking');
     // Restart the CSS animation even when two wrong tries happen quickly.
-    void els.slot.offsetWidth;
-    els.slot.classList.add('is-shaking');
-    later(() => els?.slot?.classList.remove('is-shaking'), 500);
+    void target.offsetWidth;
+    target.classList.add('is-shaking');
+    later(() => target.classList.remove('is-shaking'), 500);
   }
 
-  function tryPlace() {
+  function tryPlace(spotIndex = 0) {
     if (solved || !els) return;
     if (!selected) {
       setFeedback('Pick a machine from the tray first, then tap the glowing spot.', 'warn');
       audio.playSfx('tap');
-      shakeSlot();
+      shakeSlot(spotIndex);
       return;
     }
     const chosen = selected;
-    if (chosen !== puzzle.machineId) {
+    const result = checkSetup(puzzle, chosen, spotIndex);
+    if (!result.ok) {
       attempts += 1;
       const player = playerEl();
       if (player) player.dataset.attempts = String(attempts);
-      setFeedback(
-        `<strong>Not quite!</strong> A ${esc(machineName(chosen).toLowerCase())} is not the best tool here. ${esc(puzzle.hint)}`,
-        'error',
-      );
+      if (result.reason === 'setup') {
+        setFeedback(`<strong>Almost!</strong> ${esc(result.message)}`, 'error');
+      } else {
+        setFeedback(
+          `<strong>Not quite!</strong> A ${esc(machineName(chosen).toLowerCase())} is not the best tool here. ${esc(puzzle.hint)}`,
+          'error',
+        );
+      }
       audio.playSfx('wrong');
-      shakeSlot();
+      shakeSlot(spotIndex);
       selected = null;
       syncSelection();
       return;
@@ -255,7 +284,9 @@ export function renderPuzzlePlayer(root, ctx, puzzleId) {
     }
     els.stage.classList.add('is-solved');
     els.stage.dataset.solved = 'true';
-    els.slot.disabled = true;
+    els.slots.forEach((slotEl) => {
+      slotEl.disabled = true;
+    });
     root.querySelectorAll('.tray-item').forEach((btn) => {
       btn.disabled = true;
       btn.classList.remove('is-hinted', 'is-selected');
