@@ -6,6 +6,7 @@ import { icon, machineIcon } from '../core/icons.js';
 import { MACHINES, MACHINE_ORDER } from '../core/machines.js';
 import { esc, confetti, toast } from '../core/ui.js';
 import { getBadge } from '../rewards/badges.js';
+import { renderContraptionLab } from './contraption.js';
 import {
   EFFORT_TYPES,
   LOAD_OPTIONS,
@@ -44,7 +45,7 @@ function badgeChips(ids) {
     .join('');
 }
 
-export function renderBuilderScreen(root, ctx) {
+function renderSandbox(root, ctx) {
   let machines = [];
   let effortType = 'push';
   let effortN = 10;
@@ -527,5 +528,54 @@ export function renderBuilderScreen(root, ctx) {
 
   return () => {
     clearTimers();
+  };
+}
+
+/* ---------- Builder mode tabs: Sandbox (free play) and Challenges (Contraption Lab) ---------- */
+
+let activeBuilderTab = 'sandbox';
+
+export function renderBuilderScreen(root, ctx) {
+  let tab = activeBuilderTab;
+  let cleanupChild = null;
+
+  function mount() {
+    if (typeof cleanupChild === 'function') {
+      try {
+        cleanupChild();
+      } catch (err) {
+        // Cleanup must never block the tab switch.
+      }
+    }
+    cleanupChild = null;
+    root.innerHTML = `<div class="builder-tabs" role="tablist" aria-label="Builder mode">
+      <button type="button" role="tab" class="builder-tab-btn${tab === 'sandbox' ? ' is-active' : ''}" data-builder-tab="sandbox" data-testid="builder-tab-sandbox" aria-selected="${tab === 'sandbox'}">${icon('wrench', { size: 19 })}<span>Sandbox</span></button>
+      <button type="button" role="tab" class="builder-tab-btn${tab === 'lab' ? ' is-active' : ''}" data-builder-tab="lab" data-testid="builder-tab-lab" aria-selected="${tab === 'lab'}">${icon('play', { size: 19 })}<span>Challenges</span><span class="tab-new">New</span></button>
+    </div>
+    <div class="builder-tab-body" data-testid="builder-tab-body"></div>`;
+    const body = root.querySelector('.builder-tab-body');
+    root.querySelectorAll('[data-builder-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.builderTab;
+        if (next === tab) return;
+        tab = next;
+        activeBuilderTab = next;
+        audio.playSfx('tap');
+        mount();
+      });
+    });
+    cleanupChild = tab === 'lab' ? renderContraptionLab(body, ctx) : renderSandbox(body, ctx);
+  }
+
+  mount();
+
+  return () => {
+    if (typeof cleanupChild === 'function') {
+      try {
+        cleanupChild();
+      } catch (err) {
+        // Cleanup must never block leaving the screen.
+      }
+    }
   };
 }
