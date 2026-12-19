@@ -1,0 +1,494 @@
+/* Kid profiles and the parent progress view. */
+
+.profiles-screen .page-title {
+  font-size: 23px;
+  letter-spacing: -0.3px;
+}
+
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.profile-card {
+  padding: 13px;
+  animation: lesson-arrive 0.3s ease both;
+}
+
+.profile-card.is-active {
+  border-color: #a6d9ff;
+  background: linear-gradient(180deg, #ffffff 0%, #f2faff 100%);
+  box-shadow: 0 0 0 2px rgba(47, 139, 255, 0.1), var(--shadow);
+}
+
+.profile-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.profile-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-name-row h2 {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+.profile-name-row .pill {
+  padding: 3px 8px;
+  font-size: 9.5px;
+}
+
+.profile-stats {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.profile-stats svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 1px;
+}
+
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.profile-actions .btn {
+  min-height: 46px;
+}
+
+.profile-current {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--mint-dark);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.profile-delete {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  color: var(--red-dark);
+  background: #fff5f4;
+  border-color: #ffd7d2;
+  box-shadow: 0 2px 0 rgba(197, 54, 54, 0.14);
+}
+
+.add-kid-card {
+  margin-bottom: 12px;
+  padding: 14px;
+}
+
+.card-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.25px;
+}
+
+.add-kid-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.char-picker-inline {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.char-picker-inline .char-choice {
+  flex: 0 0 auto;
+  width: 52px;
+  min-height: 60px;
+  padding: 4px;
+  border-radius: 15px;
+}
+
+.add-kid-row .btn {
+  min-height: 56px;
+  font-size: 14px;
+  padding: 8px 9px;
+  border-radius: 15px;
+  white-space: nowrap;
+}
+
+.parent-link {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.privacy-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  margin: 14px 10px 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.privacy-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   Parent view
+   ========================================================================== */
+
+.kid-tabs {
+  display: flex;
+  gap: 7px;
+  margin: 0 -2px 9px;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.kid-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.kid-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 5px 13px 5px 5px;
+  border: 2.5px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 0 rgba(30, 43, 79, 0.08);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.kid-tab.is-active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  box-shadow: 0 0 0 2px rgba(47, 139, 255, 0.16);
+}
+
+.kid-tab-avatar {
+  display: inline-flex;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.parent-kid-card {
+  padding: 14px;
+  margin-bottom: 4px;
+}
+
+.parent-kid-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.parent-kid-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.parent-kid-head h2 {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.35px;
+  overflow-wrap: anywhere;
+}
+
+.parent-kid-head p {
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.parent-kid-head .pill {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+
+.parent-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.parent-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 3px 8px;
+  border-radius: 14px;
+  background: #f2f6fc;
+  text-align: center;
+}
+
+.parent-stats strong {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.25px;
+}
+
+.parent-stats span {
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.parent-list {
+  padding: 4px 13px;
+}
+
+.parent-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 0;
+  border-bottom: 2px dashed var(--line);
+}
+
+.parent-row:last-child {
+  border-bottom: 0;
+}
+
+.parent-row-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.parent-row .grow strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.22;
+}
+
+.parent-row .grow strong small {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.parent-row .grow > span {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.parent-row .pill {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.3px;
+}
+
+.parent-row-stars {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.parent-chart-card {
+  padding: 14px 12px 12px;
+}
+
+.parent-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  height: 132px;
+  padding: 2px 2px 0;
+}
+
+.chart-col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+}
+
+.chart-count {
+  height: 16px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.chart-track {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  max-width: 30px;
+}
+
+.chart-bar {
+  display: block;
+  width: 100%;
+  min-height: 6px;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, #70beff, #2f8bff);
+  transition: height 0.4s ease;
+}
+
+.chart-bar.is-zero {
+  background: #dfe5ef;
+}
+
+.chart-day {
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.chart-note {
+  margin-top: 9px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.parent-activity {
+  padding: 4px 13px;
+}
+
+.activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 0;
+  border-bottom: 2px dashed var(--line);
+}
+
+.activity-item:last-child {
+  border-bottom: 0;
+}
+
+.activity-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.activity-item .grow strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.22;
+}
+
+.activity-item .grow span {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.activity-coins {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #7a5800;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .char-picker-inline .char-choice {
+    width: 50px;
+  }
+
+  .parent-stats strong {
+    font-size: 16px;
+  }
+
+  .parent-stats span {
+    font-size: 9.5px;
+  }
+
+  .parent-kid-head .pill {
+    display: none;
+  }
+}
