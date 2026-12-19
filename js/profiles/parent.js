@@ -1,13 +1,51 @@
-// Parent view: see each kid's learned machines, puzzle results, badges and activity over time.
+// Parent view: grown-up gate, per-kid progress per machine, badges, a copyable report and a safe reset.
+// Everything stays on this device. No network calls.
 
+import * as audio from '../core/audio.js';
+import { commit } from '../core/state.js';
 import { icon, machineIcon } from '../core/icons.js';
 import { MACHINE_ORDER, MACHINES } from '../core/machines.js';
 import { LESSONS } from '../lessons/index.js';
 import { PUZZLES } from '../puzzles/puzzleData.js';
 import { BADGES, earnedBadgeList } from '../rewards/badges.js';
+import { badgeArt } from '../rewards/badgeArt.js';
 import { countLearned, countSolved, totalStars } from '../rewards/rewards.js';
 import { avatarSVG } from '../rewards/avatar.js';
-import { esc, pageHeader, starsHtml } from '../core/ui.js';
+import { esc, pageHeader, starsHtml, openModal, toast } from '../core/ui.js';
+import { buildReport, copyText } from './report.js';
+
+// Passed for this page session only. A reload asks the gate question again.
+let gatePassed = false;
+
+function makeGateQuestion() {
+  const a = 2 + Math.floor(Math.random() * 7);
+  const b = 2 + Math.floor(Math.random() * 7);
+  const answer = a + b;
+  const options = new Set([answer]);
+  const deltas = [-2, -1, 1, 2, 3, 4];
+  while (options.size < 3) {
+    const delta = deltas[Math.floor(Math.random() * deltas.length)];
+    const value = answer + delta;
+    if (value > 0 && value !== answer) options.add(value);
+  }
+  return { a, b, answer, options: [...options].sort((x, y) => x - y) };
+}
+
+/** Clear one child's progress. Keeps the name and the free character choice. */
+export function resetProfileProgress(profile) {
+  if (!profile) return null;
+  const freeCharacters = ['fox', 'robo', 'cat'];
+  const character = freeCharacters.includes(profile.avatar?.character) ? profile.avatar.character : 'fox';
+  profile.coins = 0;
+  profile.lessons = {};
+  profile.puzzles = {};
+  profile.badges = {};
+  profile.unlockedItems = [];
+  profile.builder = { runs: 0, successes: 0, bestBoost: 0, lastAt: null };
+  profile.history = [];
+  profile.avatar = { character, color: 'coral', hat: 'explorer' };
+  return profile;
+}
 
 function dateKey(ts) {
   const d = new Date(ts);
@@ -48,8 +86,57 @@ export function renderParent(root, ctx) {
   const profiles = ctx.state.profiles;
   let selectedId = ctx.profile?.id || profiles[0]?.id || null;
   if (!profiles.some((p) => p.id === selectedId)) selectedId = profiles[0]?.id || null;
+  let gate = makeGateQuestion();
+
+  function drawGate() {
+    root.innerHTML = `<div class="parent-screen parent-gate-screen" data-testid="parent-gate-screen">
+      ${pageHeader({ title: 'Parent View', subtitle: 'Grown-ups', backHash: '#/profiles', backLabel: 'Back to kids and grown-ups' })}
+      <section class="card parent-gate" data-testid="parent-gate">
+        <span class="parent-gate-icon">${icon('lock', { size: 30 })}</span>
+        <h2>Grown-ups only</h2>
+        <p>Answer this question to open the parent view. Ask a grown-up if you need help.</p>
+        <p class="parent-gate-question" data-testid="parent-gate-question">What is ${gate.a} + ${gate.b}?</p>
+        <div class="parent-gate-options" role="group" aria-label="Choose the answer">
+          ${gate.options
+            .map(
+              (value) =>
+                `<button type="button" class="parent-gate-option" data-gate-option="${value}" data-testid="parent-gate-option-${value}">${value}</button>`,
+            )
+            .join('')}
+        </div>
+        <p class="parent-gate-error" data-testid="parent-gate-error" hidden>Not quite. Try again.</p>
+      </section>
+    </div>`;
+
+    root.querySelectorAll('[data-gate-option]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const value = Number(btn.dataset.gateOption);
+        if (value === gate.answer) {
+          gatePassed = true;
+          audio.playSfx('correct');
+          draw();
+          window.scrollTo(0, 0);
+          return;
+        }
+        audio.playSfx('wrong');
+        const gateCard = root.querySelector('[data-testid="parent-gate"]');
+        const err = root.querySelector('[data-testid="parent-gate-error"]');
+        if (err) err.hidden = false;
+        if (gateCard) {
+          gateCard.classList.remove('is-shake');
+          // Force the shake animation to restart.
+          void gateCard.offsetWidth;
+          gateCard.classList.add('is-shake');
+        }
+      });
+    });
+  }
 
   function draw() {
+    if (!gatePassed) {
+      drawGate();
+      return;
+    }
     const profile = profiles.find((p) => p.id === selectedId) || profiles[0];
     if (!profile) {
       ctx.navigate('#/profiles');
@@ -60,9 +147,20 @@ export function renderParent(root, ctx) {
     const solved = countSolved(profile);
     const stars = totalStars(profile);
     const badges = earnedBadgeList(profile);
+    const ownedIds = new Set(badges.map((b) => b.id));
     const week = buildWeek(profile.history);
     const maxCount = Math.max(1, ...week.map((d) => d.count));
     const weekTotal = week.reduce((sum, d) => sum + d.count, 0);
+    const builder = profile.builder || {};
+    const builderRuns = Math.max(0, Math.floor(Number(builder.runs) || 0));
+    const builderSuccesses = Math.max(0, Math.floor(Number(builder.successes) || 0));
+    const builderBoost = Math.round((Number(builder.bestBoost) || 0) * 10) / 10;
+    const builderText =
+      builderSuccesses > 0
+        ? `${builderSuccesses} finished from ${builderRuns} ${builderRuns === 1 ? 'try' : 'tries'} · best boost ${builderBoost}×`
+        : builderRuns > 0
+          ? `0 finished from ${builderRuns} ${builderRuns === 1 ? 'try' : 'tries'}`
+          : 'No builder challenges yet';
 
     const kidTabs = profiles
       .map(
@@ -71,6 +169,27 @@ export function renderParent(root, ctx) {
         </button>`,
       )
       .join('');
+
+    const progressRows = MACHINE_ORDER.map((id) => {
+      const meta = MACHINES[id];
+      const lessonState = profile.lessons?.[id];
+      const lessonDone = !!lessonState?.completed;
+      const lessonTotal = lessonState?.total || LESSONS.find((l) => l.id === id)?.quiz.length || 3;
+      const lessonBest = lessonState?.bestScore ?? 0;
+      const puzzle = PUZZLES.find((p) => p.machineId === id);
+      const puzzleState = puzzle ? profile.puzzles?.[puzzle.id] : null;
+      const puzzleSolved = !!puzzleState?.solved;
+      return `<div class="pmp-row" data-testid="parent-machine-progress-${id}">
+        <span class="parent-row-icon">${machineIcon(id, { size: 40 })}</span>
+        <div class="grow">
+          <strong>${esc(meta.name)}</strong>
+          <div class="pmp-parts">
+            <span class="pmp-part ${lessonDone ? 'is-done' : 'is-todo'}" data-testid="parent-progress-lesson-${id}">${icon(lessonDone ? 'check' : 'book', { size: 13 })} Lesson: ${lessonDone ? `done, best ${lessonBest}/${lessonTotal}` : 'not yet'}</span>
+            <span class="pmp-part ${puzzleSolved ? 'is-done' : 'is-todo'}" data-testid="parent-progress-puzzle-${id}">${icon(puzzleSolved ? 'check' : 'puzzle', { size: 13 })} ${puzzleSolved ? `Puzzle: ${puzzleState.bestStars || 0} of 3 stars` : 'Puzzle: not yet'}</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
 
     const machineRows = MACHINE_ORDER.map((id) => {
       const meta = MACHINES[id];
@@ -104,6 +223,18 @@ export function renderParent(root, ctx) {
           <span>${esc(detail)}</span>
         </div>
         <span class="parent-row-stars">${isSolved ? starsHtml(state.bestStars || 0, 3, { size: 18 }) : '<span class="pill pill-gray">To do</span>'}</span>
+      </div>`;
+    }).join('');
+
+    const badgeRows = BADGES.map((badge) => {
+      const earned = ownedIds.has(badge.id);
+      return `<div class="parent-badge${earned ? ' is-earned' : ' is-locked'}" data-testid="parent-badge-${badge.id}">
+        <span class="parent-badge-art">${badgeArt(badge, { size: 46, locked: !earned })}</span>
+        <div class="grow">
+          <strong>${esc(badge.name)}</strong>
+          <span>${earned ? esc(badge.description) : `Locked. ${esc(badge.hint || badge.description)}`}</span>
+        </div>
+        ${earned ? `<span class="pill pill-sun">${icon('check', { size: 12 })} Earned</span>` : ''}
       </div>`;
     }).join('');
 
@@ -158,6 +289,22 @@ export function renderParent(root, ctx) {
         </div>
       </section>
 
+      <h2 class="section-title">${icon('chart', { size: 19 })} Progress by machine</h2>
+      <div class="card parent-list parent-progress-list" data-testid="parent-machine-progress">
+        ${progressRows}
+        <div class="parent-row pmp-builder-row" data-testid="parent-builder-progress">
+          <span class="pmp-builder-icon">${icon('wrench', { size: 22 })}</span>
+          <div class="grow">
+            <strong>Builder challenges <small>· all machines</small></strong>
+            <span>${esc(builderText)}</span>
+          </div>
+          <span class="pill ${builderSuccesses > 0 ? 'pill-mint' : 'pill-gray'}">${builderSuccesses > 0 ? `${builderSuccesses} done` : 'None yet'}</span>
+        </div>
+      </div>
+
+      <h2 class="section-title">${icon('trophy', { size: 19 })} Badges <span class="count">${badges.length} of ${BADGES.length} earned</span></h2>
+      <div class="card parent-list parent-badge-list" data-testid="parent-badges">${badgeRows}</div>
+
       <h2 class="section-title">${icon('book', { size: 19 })} Machines learned</h2>
       <div class="card parent-list">${machineRows}</div>
 
@@ -172,16 +319,74 @@ export function renderParent(root, ctx) {
       <h2 class="section-title">${icon('clock', { size: 19 })} Recent activity</h2>
       <div class="card parent-activity">${recentList}</div>
 
+      <section class="card parent-tools" data-testid="parent-tools">
+        <h2 class="card-heading">${icon('shield', { size: 20 })} Grown-up tools</h2>
+        <p class="parent-tools-note">Copy a plain-text report for ${esc(profile.name)}. It is built on this phone and works with no internet.</p>
+        <div class="parent-tool-actions">
+          <button type="button" class="btn btn-primary parent-copy-btn" data-testid="parent-copy-report">${icon('flag', { size: 18 })} Copy report</button>
+          <button type="button" class="btn btn-ghost parent-reset-btn" data-testid="parent-reset-progress">${icon('rotate', { size: 18 })} Reset ${esc(profile.name)}'s progress</button>
+        </div>
+        <p class="parent-tool-status" data-testid="parent-report-status" role="status" aria-live="polite"></p>
+      </section>
+
       <p class="privacy-note">${icon('lock', { size: 15 })} Progress is saved automatically on this device. No data is sent anywhere.</p>
     </div>`;
 
     root.querySelectorAll('[data-kid]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedId = btn.dataset.kid;
+        audio.playSfx('tap');
         draw();
         window.scrollTo(0, 0);
       });
     });
+
+    const copyBtn = root.querySelector('[data-testid="parent-copy-report"]');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        audio.playSfx('tap');
+        const reportText = buildReport(profile);
+        const ok = await copyText(reportText);
+        const status = root.querySelector('[data-testid="parent-report-status"]');
+        if (ok) {
+          if (status) status.textContent = 'Report copied for this kid.';
+          toast('Report copied. Paste it anywhere.', { tone: 'success' });
+          return;
+        }
+        if (status) status.textContent = 'Could not copy automatically. Copy the text from the box.';
+        openModal({
+          title: 'Copy report',
+          body: `<p>Copy the text below by hand.</p><textarea class="report-text-area" data-testid="parent-report-text" readonly rows="12">${esc(reportText)}</textarea>`,
+          actions: [{ label: 'Close', value: 'close', variant: 'primary', testId: 'modal-close-report' }],
+        });
+      });
+    }
+
+    const resetBtn = root.querySelector('[data-testid="parent-reset-progress"]');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async () => {
+        audio.playSfx('tap');
+        const name = profile.name;
+        const choice = await openModal({
+          title: `Reset ${name}'s progress?`,
+          body: `<p>This clears <strong>${esc(name)}</strong>'s lessons, puzzles, stars, coins, badges, builder runs and bought looks.</p><p>The name and character stay.</p><p><strong>This cannot be undone.</strong></p>`,
+          actions: [
+            { label: 'Keep progress', value: 'keep', variant: 'primary', testId: 'modal-keep-progress' },
+            { label: `Reset ${name}`, value: 'reset', variant: 'danger', testId: 'modal-reset-progress' },
+          ],
+        });
+        if (choice !== 'reset') return;
+        commit((state) => {
+          const target = state.profiles.find((p) => p.id === profile.id);
+          if (target) resetProfileProgress(target);
+        });
+        audio.playSfx('pop');
+        ctx.refreshChrome();
+        draw();
+        window.scrollTo(0, 0);
+        toast(`${name}'s progress was reset.`, { tone: 'success' });
+      });
+    }
   }
 
   draw();
