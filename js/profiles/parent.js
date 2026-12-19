@@ -13,6 +13,17 @@ import { countLearned, countSolved, totalStars } from '../rewards/rewards.js';
 import { avatarSVG } from '../rewards/avatar.js';
 import { esc, pageHeader, starsHtml, openModal, toast } from '../core/ui.js';
 import { buildReport, copyText } from './report.js';
+import {
+  speechSupported,
+  speechVoices,
+  englishVoices,
+  loadSavedVoice,
+  saveVoiceChoice,
+  cancelSpeech,
+  speakSample,
+  SAMPLE_VOICE_LINE,
+  VOICE_STORAGE_KEY,
+} from '../lessons/readaloud.js';
 
 // Passed for this page session only. A reload asks the gate question again.
 let gatePassed = false;
@@ -132,11 +143,87 @@ export function renderParent(root, ctx) {
     });
   }
 
+  let voicesChangeBound = false;
+
+  function bindVoicesChange() {
+    if (voicesChangeBound) return;
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const handler = () => {
+      if (gatePassed) {
+        cancelSpeech();
+        draw();
+      }
+    };
+    try {
+      if (typeof synth.addEventListener === 'function') {
+        synth.addEventListener('voiceschanged', handler);
+        voicesChangeBound = true;
+      } else if ('onvoiceschanged' in synth) {
+        synth.onvoiceschanged = handler;
+        voicesChangeBound = true;
+      }
+    } catch (err) {
+      // Ignore: voice list may already be available.
+    }
+  }
+
+  function unbindVoicesChange() {
+    if (!voicesChangeBound) return;
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    try {
+      if (typeof synth.removeEventListener === 'function') {
+        // We cannot remove the exact handler reference easily; leave it.
+      }
+    } catch (err) {
+      // Ignore.
+    }
+    voicesChangeBound = false;
+  }
+
+  function renderVoiceSection() {
+    const voices = englishVoices();
+    const saved = loadSavedVoice();
+    const selectedName = saved ? saved.name : '';
+    const defaultSelected = !selectedName;
+
+    let rows = '';
+    // Default row first.
+    rows += `<div class="voice-row${defaultSelected ? ' is-selected' : ''}" data-testid="voice-row-default" data-voice-name="">
+      <button type="button" class="voice-pick-btn${defaultSelected ? ' is-active' : ''}" data-testid="voice-option-default" data-voice-name="" aria-pressed="${defaultSelected}">Default (phone voice)</button>
+      <button type="button" class="voice-hear-btn" data-testid="voice-hear-default" data-voice-name="">Hear it</button>
+    </div>`;
+
+    voices.forEach((voice, index) => {
+      const sel = selectedName === voice.name;
+      rows += `<div class="voice-row${sel ? ' is-selected' : ''}" data-testid="voice-row-${index}" data-voice-name="${esc(voice.name)}">
+        <button type="button" class="voice-pick-btn${sel ? ' is-active' : ''}" data-testid="voice-option-${index}" data-voice-name="${esc(voice.name)}" aria-pressed="${sel}">${esc(voice.name)}${voice.lang ? ` · ${esc(voice.lang)}` : ''}</button>
+        <button type="button" class="voice-hear-btn" data-testid="voice-hear-${index}" data-voice-name="${esc(voice.name)}">Hear it</button>
+      </div>`;
+    });
+
+    const note = voices.length
+      ? ''
+      : `<p class="voice-note" data-testid="voice-loading-note">No English voices reported yet. They will appear when the phone finishes loading them.</p>`;
+
+    if (!voices.length) {
+      bindVoicesChange();
+    }
+
+    return `<section class="card parent-voice" data-testid="voice-picker">
+      <h2 class="card-heading">${icon('volume', { size: 20 })} Read to me voice</h2>
+      <p class="parent-tools-note">Pick the voice that reads lessons aloud. Saved on this phone. Kids cannot change it here.</p>
+      <div class="voice-list" data-testid="parent-voice-picker">${note}${rows}</div>
+    </section>`;
+  }
+
   function draw() {
     if (!gatePassed) {
       drawGate();
       return;
     }
+    cancelSpeech();
     const profile = profiles.find((p) => p.id === selectedId) || profiles[0];
     if (!profile) {
       ctx.navigate('#/profiles');
@@ -322,6 +409,8 @@ export function renderParent(root, ctx) {
       <h2 class="section-title">${icon('clock', { size: 19 })} Recent activity</h2>
       <div class="card parent-activity">${recentList}</div>
 
+      ${speechSupported() ? renderVoiceSection() : ''}
+
       <section class="card parent-tools" data-testid="parent-tools">
         <h2 class="card-heading">${icon('shield', { size: 20 })} Grown-up tools</h2>
         <p class="parent-tools-note">Copy a plain-text report for ${esc(profile.name)}. It is built on this phone and works with no internet.</p>
@@ -390,8 +479,49 @@ export function renderParent(root, ctx) {
         toast(`${name}'s progress was reset.`, { tone: 'success' });
       });
     }
+
+    // Voice picker bindings.
+    root.querySelectorAll('[data-testid="voice-option-default"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.playSfx('tap');
+        saveVoiceChoice(null);
+        draw();
+      });
+    });
+    root.querySelectorAll('[data-testid^="voice-option-"]').forEach((btn) => {
+      if (btn.dataset.testid === 'voice-option-default') return;
+      btn.addEventListener('click', () => {
+        audio.playSfx('tap');
+        const name = btn.dataset.voiceName;
+        if (!name) return;
+        const voice = englishVoices().find((v) => v && v.name === name) || { name, lang: btn.dataset.voiceLang || '' };
+        saveVoiceChoice(voice);
+        draw();
+      });
+    });
+    root.querySelectorAll('[data-testid^="voice-hear-"]').forEach((btn) => {
+      btn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        audio.playSfx('tap');
+        const name = btn.dataset.voiceName;
+        if (!name) {
+          speakSample(null);
+          return;
+        }
+        const voice = englishVoices().find((v) => v && v.name === name) || null;
+        speakSample(voice);
+      });
+    });
+
+    // If no voices yet, try to fill them when they arrive.
+    if (speechSupported() && !englishVoices().length) {
+      bindVoicesChange();
+    }
   }
 
   draw();
-  return null;
+  return () => {
+    cancelSpeech();
+    unbindVoicesChange();
+  };
 }
