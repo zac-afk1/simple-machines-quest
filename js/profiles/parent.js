@@ -5,7 +5,7 @@ import * as audio from '../core/audio.js';
 import { commit } from '../core/state.js';
 import { icon, machineIcon } from '../core/icons.js';
 import { MACHINE_ORDER, MACHINES } from '../core/machines.js';
-import { LESSONS } from '../lessons/index.js';
+import { LESSONS, hasCompletedMachineLesson } from '../lessons/index.js';
 import { PUZZLES } from '../puzzles/puzzleData.js';
 import { BADGES, earnedBadgeList } from '../rewards/badges.js';
 import { badgeArt } from '../rewards/badgeArt.js';
@@ -13,17 +13,6 @@ import { countLearned, countSolved, totalStars } from '../rewards/rewards.js';
 import { avatarSVG } from '../rewards/avatar.js';
 import { esc, pageHeader, starsHtml, openModal, toast } from '../core/ui.js';
 import { buildReport, copyText } from './report.js';
-import {
-  speechSupported,
-  speechVoices,
-  englishVoices,
-  loadSavedVoice,
-  saveVoiceChoice,
-  cancelSpeech,
-  speakSample,
-  SAMPLE_VOICE_LINE,
-  VOICE_STORAGE_KEY,
-} from '../lessons/readaloud.js';
 
 // Passed for this page session only. A reload asks the gate question again.
 let gatePassed = false;
@@ -143,95 +132,19 @@ export function renderParent(root, ctx) {
     });
   }
 
-  let voicesChangeBound = false;
-
-  function bindVoicesChange() {
-    if (voicesChangeBound) return;
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    const handler = () => {
-      if (gatePassed) {
-        cancelSpeech();
-        draw();
-      }
-    };
-    try {
-      if (typeof synth.addEventListener === 'function') {
-        synth.addEventListener('voiceschanged', handler);
-        voicesChangeBound = true;
-      } else if ('onvoiceschanged' in synth) {
-        synth.onvoiceschanged = handler;
-        voicesChangeBound = true;
-      }
-    } catch (err) {
-      // Ignore: voice list may already be available.
-    }
-  }
-
-  function unbindVoicesChange() {
-    if (!voicesChangeBound) return;
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    try {
-      if (typeof synth.removeEventListener === 'function') {
-        // We cannot remove the exact handler reference easily; leave it.
-      }
-    } catch (err) {
-      // Ignore.
-    }
-    voicesChangeBound = false;
-  }
-
-  function renderVoiceSection() {
-    const voices = englishVoices();
-    const saved = loadSavedVoice();
-    const selectedName = saved ? saved.name : '';
-    const defaultSelected = !selectedName;
-
-    let rows = '';
-    // Default row first.
-    rows += `<div class="voice-row${defaultSelected ? ' is-selected' : ''}" data-testid="voice-row-default" data-voice-name="">
-      <button type="button" class="voice-pick-btn${defaultSelected ? ' is-active' : ''}" data-testid="voice-option-default" data-voice-name="" aria-pressed="${defaultSelected}">Default (phone voice)</button>
-      <button type="button" class="voice-hear-btn" data-testid="voice-hear-default" data-voice-name="">Hear it</button>
-    </div>`;
-
-    voices.forEach((voice, index) => {
-      const sel = selectedName === voice.name;
-      rows += `<div class="voice-row${sel ? ' is-selected' : ''}" data-testid="voice-row-${index}" data-voice-name="${esc(voice.name)}">
-        <button type="button" class="voice-pick-btn${sel ? ' is-active' : ''}" data-testid="voice-option-${index}" data-voice-name="${esc(voice.name)}" aria-pressed="${sel}">${esc(voice.name)}${voice.lang ? ` · ${esc(voice.lang)}` : ''}</button>
-        <button type="button" class="voice-hear-btn" data-testid="voice-hear-${index}" data-voice-name="${esc(voice.name)}">Hear it</button>
-      </div>`;
-    });
-
-    const note = voices.length
-      ? ''
-      : `<p class="voice-note" data-testid="voice-loading-note">No English voices reported yet. They will appear when the phone finishes loading them.</p>`;
-
-    if (!voices.length) {
-      bindVoicesChange();
-    }
-
-    return `<section class="card parent-voice" data-testid="voice-picker">
-      <h2 class="card-heading">${icon('volume', { size: 20 })} Read to me voice</h2>
-      <p class="parent-tools-note">Pick the voice that reads lessons aloud. Saved on this phone. Kids cannot change it here.</p>
-      <div class="voice-list" data-testid="parent-voice-picker">${note}${rows}</div>
-    </section>`;
-  }
-
   function draw() {
     if (!gatePassed) {
       drawGate();
       return;
     }
-    cancelSpeech();
     const profile = profiles.find((p) => p.id === selectedId) || profiles[0];
     if (!profile) {
       ctx.navigate('#/profiles');
       return;
     }
     selectedId = profile.id;
-    const learned = countLearned(profile);
     const solved = countSolved(profile);
+    const machinesLearned = MACHINE_ORDER.filter((id) => hasCompletedMachineLesson(profile, id)).length;
     const stars = totalStars(profile);
     const totalPuzzles = PUZZLES.length;
     const totalStarsMax = PUZZLES.length * 3;
@@ -261,9 +174,12 @@ export function renderParent(root, ctx) {
 
     const progressRows = MACHINE_ORDER.map((id) => {
       const meta = MACHINES[id];
-      const lessonState = profile.lessons?.[id];
-      const lessonDone = !!lessonState?.completed;
-      const lessonTotal = lessonState?.total || LESSONS.find((l) => l.id === id)?.quiz.length || 3;
+      const machineLessons = LESSONS.filter((l) => (l.machineId || l.id) === id);
+      const machineLessonStates = machineLessons.map((l) => profile.lessons?.[l.id]).filter(Boolean);
+      const completedCount = machineLessonStates.filter((s) => s.completed).length;
+      const lessonState = profile.lessons?.[id] || machineLessonStates[0];
+      const lessonDone = completedCount > 0;
+      const lessonTotal = lessonState?.total || (LESSONS.find((l) => l.id === id)?.quiz.length || 3);
       const lessonBest = lessonState?.bestScore ?? 0;
       const machinePuzzles = PUZZLES.filter((p) => p.machineId === id);
       const puzzleSolvedCount = machinePuzzles.filter((p) => !!profile.puzzles?.[p.id]?.solved).length;
@@ -274,7 +190,7 @@ export function renderParent(root, ctx) {
         <div class="grow">
           <strong>${esc(meta.name)}</strong>
           <div class="pmp-parts">
-            <span class="pmp-part ${lessonDone ? 'is-done' : 'is-todo'}" data-testid="parent-progress-lesson-${id}">${icon(lessonDone ? 'check' : 'book', { size: 13 })} Lesson: ${lessonDone ? `done, best ${lessonBest}/${lessonTotal}` : 'not yet'}</span>
+            <span class="pmp-part ${lessonDone ? 'is-done' : 'is-todo'}" data-testid="parent-progress-lesson-${id}">${icon(lessonDone ? 'check' : 'book', { size: 13 })} Lesson: ${lessonDone ? `${completedCount}/${machineLessons.length} done, best ${lessonBest}/${lessonTotal}` : 'not yet'}</span>
             <span class="pmp-part ${machinePuzzleSolved ? 'is-done' : 'is-todo'}" data-testid="parent-progress-puzzle-${id}">${icon(machinePuzzleSolved ? 'check' : 'puzzle', { size: 13 })} Puzzles: ${puzzleSolvedCount}/${machinePuzzles.length} solved · ${machineStars} of ${machinePuzzles.length * 3} stars</span>
           </div>
         </div>
@@ -284,8 +200,8 @@ export function renderParent(root, ctx) {
     const machineRows = MACHINE_ORDER.map((id) => {
       const meta = MACHINES[id];
       const lesson = LESSONS.find((l) => l.id === id);
-      const state = profile.lessons?.[id];
-      const done = !!state?.completed;
+      const state = profile.lessons?.[id] || LESSONS.filter((l) => (l.machineId || l.id) === id).map((l) => profile.lessons?.[l.id]).find((s) => s?.completed);
+      const done = !!state?.completed || LESSONS.some((l) => (l.machineId || l.id) === id && !!profile.lessons?.[l.id]?.completed);
       const best = state?.bestScore ?? 0;
       const total = state?.total || lesson?.quiz.length || 3;
       return `<div class="parent-row" data-testid="parent-machine-${id}">
@@ -372,7 +288,7 @@ export function renderParent(root, ctx) {
           <span class="pill pill-sun">${icon('trophy', { size: 13 })} ${badges.length}/${BADGES.length} badges</span>
         </div>
         <div class="parent-stats">
-          <div><strong>${learned}/${MACHINE_ORDER.length}</strong><span>Machines learned</span></div>
+          <div><strong>${machinesLearned}/${MACHINE_ORDER.length}</strong><span>Machines learned</span></div>
           <div><strong>${solved}/${totalPuzzles}</strong><span>Puzzles solved</span></div>
           <div><strong>${stars}/${totalStarsMax}</strong><span>Stars earned</span></div>
           <div><strong>${profile.coins}</strong><span>Coins saved</span></div>
@@ -408,8 +324,6 @@ export function renderParent(root, ctx) {
 
       <h2 class="section-title">${icon('clock', { size: 19 })} Recent activity</h2>
       <div class="card parent-activity">${recentList}</div>
-
-      ${speechSupported() ? renderVoiceSection() : ''}
 
       <section class="card parent-tools" data-testid="parent-tools">
         <h2 class="card-heading">${icon('shield', { size: 20 })} Grown-up tools</h2>
@@ -479,49 +393,8 @@ export function renderParent(root, ctx) {
         toast(`${name}'s progress was reset.`, { tone: 'success' });
       });
     }
-
-    // Voice picker bindings.
-    root.querySelectorAll('[data-testid="voice-option-default"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.playSfx('tap');
-        saveVoiceChoice(null);
-        draw();
-      });
-    });
-    root.querySelectorAll('[data-testid^="voice-option-"]').forEach((btn) => {
-      if (btn.dataset.testid === 'voice-option-default') return;
-      btn.addEventListener('click', () => {
-        audio.playSfx('tap');
-        const name = btn.dataset.voiceName;
-        if (!name) return;
-        const voice = englishVoices().find((v) => v && v.name === name) || { name, lang: btn.dataset.voiceLang || '' };
-        saveVoiceChoice(voice);
-        draw();
-      });
-    });
-    root.querySelectorAll('[data-testid^="voice-hear-"]').forEach((btn) => {
-      btn.addEventListener('click', (event) => {
-        event.stopPropagation();
-        audio.playSfx('tap');
-        const name = btn.dataset.voiceName;
-        if (!name) {
-          speakSample(null);
-          return;
-        }
-        const voice = englishVoices().find((v) => v && v.name === name) || null;
-        speakSample(voice);
-      });
-    });
-
-    // If no voices yet, try to fill them when they arrive.
-    if (speechSupported() && !englishVoices().length) {
-      bindVoicesChange();
-    }
   }
 
   draw();
-  return () => {
-    cancelSpeech();
-    unbindVoicesChange();
-  };
+  return null;
 }
