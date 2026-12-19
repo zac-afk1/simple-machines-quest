@@ -1,0 +1,97 @@
+/* Read-aloud button on lesson slides. Phone-first with a big touch target. */
+
+.read-aloud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 8px);
+  min-height: 54px;
+  margin: 14px 4px 0;
+  padding: 10px 20px 10px 12px;
+  border: 2.5px solid var(--lesson-color, var(--blue));
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.2;
+  box-shadow: 0 3px 0 rgba(30, 43, 79, 0.1);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.read-aloud-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(30, 43, 79, 0.1);
+}
+
+.read-aloud-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lesson-soft, var(--blue-soft));
+  color: var(--lesson-dark, var(--blue-dark));
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.read-aloud-label {
+  white-space: nowrap;
+}
+
+.read-aloud-btn .read-aloud-wave {
+  opacity: 0.3;
+  transition: opacity 0.16s ease;
+}
+
+/* Clear reading state: dark fill, white label, animated sound waves. */
+.read-aloud-btn.is-reading {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+  box-shadow: 0 3px 0 rgba(30, 43, 79, 0.22), 0 0 0 4px var(--lesson-soft, var(--blue-soft));
+}
+
+.read-aloud-btn.is-reading .read-aloud-icon {
+  background: var(--lesson-color, var(--blue));
+  color: #ffffff;
+}
+
+.read-aloud-btn.is-reading .read-aloud-wave {
+  opacity: 1;
+  animation: read-aloud-pulse 0.9s ease-in-out infinite;
+}
+
+.read-aloud-btn.is-reading .wave-2 {
+  animation-delay: 0.18s;
+}
+
+@keyframes read-aloud-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 360px) {
+  .read-aloud-btn {
+    padding: 10px 15px 10px 10px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .read-aloud-btn.is-reading .read-aloud-wave {
+    animation: none;
+    opacity: 1;
+  }
+}
