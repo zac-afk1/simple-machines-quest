@@ -50,9 +50,9 @@ export function speechVoices() {
   }
 }
 
-/** True only when the phone actually has a speech voice to use. */
+/** True when this browser can speak: the speech API exists. An empty voice list is OK; the phone uses its default voice. */
 export function hasSpeechVoice() {
-  return speechSupported() && speechVoices().length > 0;
+  return speechSupported();
 }
 
 /** Pick a friendly English voice when one exists; otherwise the best available voice. */
@@ -128,8 +128,8 @@ export function createReadAloud() {
 
   function refreshAvailability() {
     if (!button) return;
-    // No voice on this phone: hide the button and leave the lesson as before.
-    button.hidden = !hasSpeechVoice();
+    // Only hide the button when the browser has no speech API at all.
+    button.hidden = !speechSupported();
   }
 
   function handleVoicesChanged() {
@@ -187,14 +187,10 @@ export function createReadAloud() {
   function speak(textToRead) {
     const synth = speechSynth();
     if (!synth || !speechSupported() || !textToRead) return;
-    const voices = speechVoices();
-    if (!voices.length) {
-      refreshAvailability();
-      return;
-    }
-
     const utter = new window.SpeechSynthesisUtterance(textToRead);
-    const voice = pickFriendlyVoice(voices);
+    // Read the voice list again right before speaking, so a late voiceschanged
+    // result is used once the phone reports its voices.
+    const voice = pickFriendlyVoice(speechVoices());
     if (voice) {
       utter.voice = voice;
       if (voice.lang) utter.lang = voice.lang;
