@@ -15,6 +15,7 @@ export const SHOP_HATS = {
   party: { key: 'party', name: 'Party Hat' },
   flower: { key: 'flower', name: 'Flower Crown' },
   wizard: { key: 'wizard', name: 'Wizard Hat' },
+  pirate: { key: 'pirate', name: 'Pirate Hat' },
 };
 
 export const SHOP_ITEMS = [
@@ -27,4 +28,21 @@ export const SHOP_ITEMS = [
   { id: 'hat:party', slot: 'hat', value: 'party', name: 'Party Hat', cost: 20, blurb: 'Time to celebrate!' },
   { id: 'hat:flower', slot: 'hat', value: 'flower', name: 'Flower Crown', cost: 25, blurb: 'A garden on your head.' },
   { id: 'hat:wizard', slot: 'hat', value: 'wizard', name: 'Wizard Hat', cost: 30, blurb: 'For magical machines.' },
+  { id: 'hat:pirate', slot: 'hat', value: 'pirate', name: 'Pirate Hat', cost: 20, blurb: 'Arrr, simple machines!' },
+
+  { id: 'face:goggles', slot: 'face', value: 'goggles', name: 'Safety Goggles', cost: 10, blurb: 'Protect your eyes.' },
+  { id: 'face:monocle', slot: 'face', value: 'monocle', name: 'Gear Monocle', cost: 15, blurb: 'A lens for clever builders.' },
+  { id: 'face:glow', slot: 'face', value: 'glow', name: 'Glowing Goggles', cost: 25, blurb: 'Glows when you think.' },
+  { id: 'face:robot', slot: 'face', value: 'robot', name: 'Robot Face', cost: 30, blurb: 'Beep boop, machine mode.' },
+
+  { id: 'body:toolbelt', slot: 'body', value: 'toolbelt', name: 'Tool Belt', cost: 10, blurb: 'Carry your tools.' },
+  { id: 'body:sash', slot: 'body', value: 'sash', name: 'Badge Sash', cost: 20, blurb: 'Show off your badges.' },
+  { id: 'body:labcoat', slot: 'body', value: 'labcoat', name: 'Lab Coat', cost: 25, blurb: 'For science experiments.' },
+
+  { id: 'back:cape', slot: 'back', value: 'cape', name: 'Hero Cape', cost: 30, blurb: 'Whoosh! Off you go.' },
+  { id: 'back:pulley', slot: 'back', value: 'pulley', name: 'Pulley Backpack', cost: 35, blurb: 'Lifts your gear.' },
+
+  { id: 'held:wrench', slot: 'held', value: 'wrench', name: 'Golden Wrench', cost: 40, blurb: 'A shiny builder tool.' },
+
+  { id: 'feet:springs', slot: 'feet', value: 'springs', name: 'Spring Shoes', cost: 20, blurb: 'Boing! Bouncy steps.' },
 ];
