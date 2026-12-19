@@ -42,6 +42,7 @@ import { BADGES, evaluateBadges } from '../js/rewards/badges.js';
 import { badgeArt } from '../js/rewards/badgeArt.js';
 import { SHOP_ITEMS } from '../js/rewards/shop.js';
 import { buildReport } from '../js/profiles/report.js';
+import * as gate from '../js/profiles/gate.js';
 
 let passed = 0;
 const failures = [];
@@ -609,6 +610,69 @@ test('finishing all six lessons earns Machine Master', () => {
   assert.equal(p.badges['quiz-whiz'], undefined);
   assert.equal(evaluateBadges(p).length, 0);
   assert.equal(p.coins, 30);
+});
+
+/* ---------- Grown-up gate ---------- */
+
+function makeGateStorage() {
+  const data = new Map();
+  return {
+    getItem(k) { return data.has(k) ? data.get(k) : null; },
+    setItem(k, v) { data.set(k, String(v)); },
+    removeItem(k) { data.delete(k); },
+  };
+}
+
+const gateStorage = makeGateStorage();
+global.localStorage = gateStorage;
+
+test('gate storage key is smq.gate.v1', () => {
+  assert.equal(gate.STORAGE_KEY, 'smq.gate.v1');
+});
+
+test('gate defaults to standard difficulty', () => {
+  gateStorage.removeItem(gate.STORAGE_KEY);
+  assert.equal(gate.getLevel(), 'standard');
+});
+
+test('gate setLevel saves and reloads the difficulty', () => {
+  gateStorage.removeItem(gate.STORAGE_KEY);
+  assert.equal(gate.setLevel('hard'), true);
+  assert.equal(gate.getLevel(), 'hard');
+  const raw = JSON.parse(gateStorage.getItem(gate.STORAGE_KEY));
+  assert.equal(raw.version, 1);
+  assert.equal(raw.level, 'hard');
+  assert.equal(gate.setLevel('nope'), false);
+});
+
+test('gate keeps old saves without a version field', () => {
+  gateStorage.setItem(gate.STORAGE_KEY, JSON.stringify({ level: 'easy' }));
+  assert.equal(gate.getLevel(), 'easy');
+});
+
+test('gate generate returns a valid question for every level', () => {
+  for (const level of gate.LEVELS) {
+    for (let i = 0; i < 50; i += 1) {
+      const q = gate.generate(level);
+      assert.ok(q && typeof q.prompt === 'string' && q.prompt.length > 0, level);
+      assert.equal(typeof q.answer, 'number', level);
+      assert.ok(gate.validAnswer(q.answer), `${level}: ${q.answer}`);
+    }
+  }
+});
+
+test('gate generate can avoid repeating the last question', () => {
+  const first = gate.generate('standard');
+  const second = gate.generate('standard', first.prompt);
+  assert.notEqual(second.prompt, first.prompt);
+});
+
+test('gate validAnswer accepts whole numbers and simple decimals only', () => {
+  assert.equal(gate.validAnswer(42), true);
+  assert.equal(gate.validAnswer(0.75), true);
+  assert.equal(gate.validAnswer(0.12345), false);
+  assert.equal(gate.validAnswer(NaN), false);
+  assert.equal(gate.validAnswer('5'), false);
 });
 
 /* ---------- Summary ---------- */
