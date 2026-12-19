@@ -1,0 +1,362 @@
+/* Extra puzzle levels: multi-spot setups, locked puzzle cards and the new scene animations. */
+
+/* ---------- Setup spots (extra levels pick a machine and a spot) ---------- */
+
+.puzzle-slot.is-spot {
+  width: 88px;
+}
+
+.puzzle-slot.is-spot .slot-ring {
+  width: 52px;
+  height: 52px;
+  border-width: 3px;
+}
+
+.puzzle-slot.is-spot .slot-caption {
+  max-width: 100%;
+  padding: 2px 6px;
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.puzzle-slot.is-spot.has-machine .slot-ring {
+  transform: scale(1.08);
+}
+
+/* Candidate setup guides hide once the puzzle is solved. */
+.puzzle-stage.is-solved .ghost {
+  opacity: 0;
+}
+
+/* ---------- Locked puzzle cards (puzzle map) ---------- */
+
+.puzzle-card.is-locked {
+  opacity: 0.74;
+  cursor: not-allowed;
+}
+
+.puzzle-card.is-locked:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.puzzle-card.is-locked .puzzle-thumb {
+  filter: grayscale(0.6);
+}
+
+.puzzle-state.is-locked {
+  color: #6b7690;
+  font-size: 12.5px;
+}
+
+/* ---------- Stone Lift (lever, level 2) ---------- */
+
+.puzzle-stage.is-solved[data-scene='stone-lift'] .anim-lever {
+  animation: fade-pop 0.42s ease 0.05s both;
+}
+
+.puzzle-stage.is-solved[data-scene='stone-lift'] .anim-rock {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rock-tip 1s cubic-bezier(0.3, 0.1, 0.4, 1) 0.35s both;
+}
+
+.puzzle-stage.is-solved[data-scene='stone-lift'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.25s both;
+}
+
+@keyframes rock-tip {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-4px, -6px) rotate(-4deg); }
+  100% { transform: translate(24px, -30px) rotate(16deg); }
+}
+
+/* ---------- High Step (lever, level 3) ---------- */
+
+.puzzle-stage.is-solved[data-scene='high-step'] .anim-lever {
+  animation: fade-pop 0.42s ease 0.05s both;
+}
+
+.puzzle-stage.is-solved[data-scene='high-step'] .anim-load {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: crate-step 1s cubic-bezier(0.3, 0.1, 0.4, 1) 0.45s both;
+}
+
+.puzzle-stage.is-solved[data-scene='high-step'] .anim-outs {
+  animation: sparkle-pop 0.4s ease 0.9s both;
+}
+
+.puzzle-stage.is-solved[data-scene='high-step'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.4s both;
+}
+
+@keyframes crate-step {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  18% { transform: translate(-4px, -6px) rotate(-2deg); }
+  100% { transform: translate(-24px, -32px) rotate(-3deg); }
+}
+
+/* ---------- Two-Rope Lift (pulley, level 2) ---------- */
+
+.puzzle-stage.is-solved[data-scene='two-rope-lift'] .anim-pulley {
+  animation: pulley-lift 1.2s cubic-bezier(0.25, 0.8, 0.3, 1) 0.3s both;
+}
+
+.puzzle-stage.is-solved[data-scene='two-rope-lift'] .anim-bale {
+  animation: bale-lift 1.2s cubic-bezier(0.25, 0.8, 0.3, 1) 0.3s both;
+}
+
+.puzzle-stage.is-solved[data-scene='two-rope-lift'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.5s both;
+}
+
+@keyframes pulley-lift {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(-22px); }
+}
+
+@keyframes bale-lift {
+  0% { transform: translateY(0); }
+  18% { transform: translateY(4px); }
+  100% { transform: translateY(-22px); }
+}
+
+/* ---------- Block Team (pulley, level 3) ---------- */
+
+.puzzle-stage.is-solved[data-scene='block-team'] .anim-pulley {
+  animation: fade-pop 0.4s ease 0.1s both;
+}
+
+.puzzle-stage.is-solved[data-scene='block-team'] .anim-load {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: block-rise 1.1s cubic-bezier(0.25, 0.8, 0.3, 1) 0.5s both;
+}
+
+.puzzle-stage.is-solved[data-scene='block-team'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.6s both;
+}
+
+@keyframes block-rise {
+  0% { transform: translateY(0); }
+  18% { transform: translateY(3px); }
+  100% { transform: translateY(-16px); }
+}
+
+/* ---------- Crank It (wheel and axle, level 2) ---------- */
+
+.puzzle-stage.is-solved[data-scene='crank-it'] .anim-wheels {
+  animation: fade-pop 0.38s ease 0.1s both;
+}
+
+.puzzle-stage.is-solved[data-scene='crank-it'] .anim-bucket {
+  animation: crank-rise 1.2s cubic-bezier(0.25, 0.8, 0.3, 1) 0.55s both;
+}
+
+.puzzle-stage.is-solved[data-scene='crank-it'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.7s both;
+}
+
+@keyframes crank-rise {
+  0% { transform: translateY(0); }
+  18% { transform: translateY(4px); }
+  100% { transform: translateY(-52px); }
+}
+
+/* ---------- Big Wheel (wheel and axle, level 3) ---------- */
+
+.puzzle-stage.is-solved[data-scene='big-wheel'] .anim-wheels {
+  animation: fade-pop 0.35s ease 0.1s both;
+}
+
+.puzzle-stage.is-solved[data-scene='big-wheel'] .anim-cart {
+  animation: bigwheel-roll 1.7s cubic-bezier(0.35, 0.05, 0.35, 1) 0.65s both;
+}
+
+.puzzle-stage.is-solved[data-scene='big-wheel'] .anim-wheel-a,
+.puzzle-stage.is-solved[data-scene='big-wheel'] .anim-wheel-b {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wheel-spin 1.7s linear 0.65s both;
+}
+
+.puzzle-stage.is-solved[data-scene='big-wheel'] .anim-speed {
+  animation: speed-in 0.3s ease 0.85s both;
+}
+
+.puzzle-stage.is-solved[data-scene='big-wheel'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.5s both;
+}
+
+@keyframes bigwheel-roll {
+  0% { transform: translate(0, 0); }
+  18% { transform: translate(4px, 0); }
+  100% { transform: translate(30px, 0); }
+}
+
+/* ---------- Gentle Slope (inclined plane, level 2) ---------- */
+
+.puzzle-stage.is-solved[data-scene='gentle-slope'] .anim-ramp {
+  animation: fade-pop 0.42s ease 0.05s both;
+}
+
+.puzzle-stage.is-solved[data-scene='gentle-slope'] .anim-barrel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: barrel-climb 1.15s cubic-bezier(0.3, 0.1, 0.35, 1) 0.5s both;
+}
+
+.puzzle-stage.is-solved[data-scene='gentle-slope'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.6s both;
+}
+
+@keyframes barrel-climb {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  12% { transform: translate(6px, -2px) rotate(-2deg); }
+  100% { transform: translate(186px, -70px) rotate(24deg); }
+}
+
+/* ---------- Long Way Up (inclined plane, level 3) ---------- */
+
+.puzzle-stage.is-solved[data-scene='long-way-up'] .anim-ramp {
+  animation: fade-pop 0.42s ease 0.05s both;
+}
+
+.puzzle-stage.is-solved[data-scene='long-way-up'] .anim-load {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: long-climb 1.25s cubic-bezier(0.3, 0.1, 0.35, 1) 0.5s both;
+}
+
+.puzzle-stage.is-solved[data-scene='long-way-up'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.7s both;
+}
+
+@keyframes long-climb {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  12% { transform: translate(8px, -2px) rotate(-2deg); }
+  100% { transform: translate(202px, -98px) rotate(3deg); }
+}
+
+/* ---------- Sharp Splitter (wedge, level 2) ---------- */
+
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-wedge {
+  animation: wedge-drop 0.45s cubic-bezier(0.3, 1.25, 0.5, 1) 0.1s both;
+}
+
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-logL,
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-logR {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: split-half 0.8s cubic-bezier(0.3, 1.25, 0.5, 1) 0.5s both;
+}
+
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-logL {
+  animation-name: split-left;
+}
+
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-logR {
+  animation-name: split-right;
+}
+
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-outs {
+  animation: sparkle-pop 0.4s ease 0.7s both;
+}
+
+.puzzle-stage.is-solved[data-scene='sharp-splitter'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.1s both;
+}
+
+/* ---------- Right Way Round (wedge, level 3) ---------- */
+
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-wedge {
+  animation: wedge-drop 0.45s cubic-bezier(0.3, 1.25, 0.5, 1) 0.1s both;
+}
+
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-rockL,
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-rockR {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: 0.8s cubic-bezier(0.3, 1.25, 0.5, 1) 0.55s both;
+}
+
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-rockL {
+  animation-name: rock-split-left;
+}
+
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-rockR {
+  animation-name: rock-split-right;
+}
+
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-outs {
+  animation: sparkle-pop 0.4s ease 0.75s both;
+}
+
+.puzzle-stage.is-solved[data-scene='right-way-round'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.2s both;
+}
+
+@keyframes rock-split-left {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: translate(-16px, 0) rotate(-4deg); }
+}
+
+@keyframes rock-split-right {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: translate(16px, 0) rotate(4deg); }
+}
+
+/* ---------- Fine Thread (screw, level 2) ---------- */
+
+.puzzle-stage.is-solved[data-scene='fine-thread'] .anim-screw {
+  transform-origin: 250px 90px;
+  animation: fine-drive 1.1s cubic-bezier(0.25, 0.7, 0.35, 1) 0.2s both;
+}
+
+.puzzle-stage.is-solved[data-scene='fine-thread'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.45s both;
+}
+
+@keyframes fine-drive {
+  0% { opacity: 0; transform: translateY(-36px) rotate(0deg); }
+  15% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(64px) rotate(720deg); }
+}
+
+/* ---------- Wide Lid (screw, level 3) ---------- */
+
+.puzzle-stage.is-solved[data-scene='wide-lid'] .anim-screw {
+  transform-origin: 266px 128px;
+  animation: lid-turn 1.15s cubic-bezier(0.25, 0.7, 0.35, 1) 0.25s both;
+}
+
+.puzzle-stage.is-solved[data-scene='wide-lid'] .anim-sparkle {
+  animation: sparkle-pop 0.5s ease 1.5s both;
+}
+
+@keyframes lid-turn {
+  0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+  15% { opacity: 1; }
+  55% { opacity: 1; transform: translateY(0) rotate(-200deg); }
+  100% { opacity: 1; transform: translateY(-34px) rotate(-360deg); }
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 360px) {
+  .puzzle-slot.is-spot {
+    width: 82px;
+  }
+
+  .puzzle-slot.is-spot .slot-ring {
+    width: 48px;
+    height: 48px;
+  }
+
+  .puzzle-slot.is-spot .slot-caption {
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+}
