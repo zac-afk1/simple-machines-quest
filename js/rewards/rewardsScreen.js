@@ -10,7 +10,8 @@ import {
   avatarSVG,
   ownsAvatarItem,
 } from './avatar.js';
-import { BADGES, earnedBadgeList, getBadge } from './badges.js';
+import { BADGES, earnedBadgeList } from './badges.js';
+import { badgeArt } from './badgeArt.js';
 import { totalStars } from './rewards.js';
 
 const TABS = [
@@ -64,10 +65,12 @@ export function renderRewardsScreen(root, ctx) {
     const badges = BADGES.map((badge) => {
       const earned = ownedIds.has(badge.id);
       return `<div class="badge-card${earned ? ' is-earned' : ' is-locked'}" data-testid="badge-card-${badge.id}">
-        <span class="badge-icon" style="background:${earned ? badge.bg : '#eef1f6'};color:${earned ? badge.color : '#9aa5ba'}">${icon(earned ? badge.icon : 'lock', { size: 26 })}</span>
+        <span class="badge-icon">${badgeArt(badge, { size: 64, locked: !earned })}</span>
         <strong>${esc(badge.name)}</strong>
-        <span>${esc(badge.description)}</span>
-        ${earned ? `<span class="badge-earned-tag">${icon('check', { size: 13 })} Earned</span>` : ''}
+        <span class="badge-desc">${esc(badge.description)}</span>
+        ${earned
+          ? `<span class="badge-earned-tag">${icon('check', { size: 13 })} Earned</span>`
+          : `<span class="badge-hint">${icon('lock', { size: 12 })} Hint: ${esc(badge.hint || badge.description)}</span>`}
       </div>`;
     }).join('');
 
@@ -89,7 +92,7 @@ export function renderRewardsScreen(root, ctx) {
 
       <section class="card studio-card">
         <div class="studio-head">
-          <h2>Avatar Studio</h2>
+          <h2>Avatar Studio <span class="shop-tag">Shop</span></h2>
           <span class="studio-coins">${icon('coin', { size: 20 })} <strong>${coins}</strong> coins</span>
         </div>
         <div class="studio-tabs" role="tablist" aria-label="Avatar looks">${tabs}</div>
@@ -124,11 +127,7 @@ export function renderRewardsScreen(root, ctx) {
         if (result.purchased) {
           audio.playSfx('coin');
           confetti({ count: 22 });
-          if (result.newBadges && result.newBadges.length) {
-            const first = getBadge(result.newBadges[0]);
-            if (first) window.setTimeout(() => audio.playSfx('badge'), 350);
-            toast(`New look unlocked: ${result.item.name}!`, { tone: 'success' });
-          }
+          toast(`New look unlocked: ${result.item.name}!`, { tone: 'success' });
         } else {
           audio.playSfx('select');
         }

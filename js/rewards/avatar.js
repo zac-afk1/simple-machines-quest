@@ -1,6 +1,8 @@
 // Avatar art and the unlockable look catalog.
 // Avatars are pure inline SVG, so they work offline and store as tiny objects.
 
+import { SHOP_CHARACTERS, SHOP_COLORS, SHOP_HATS, SHOP_ITEMS } from './shop.js';
+
 export const AVATAR_COLORS = {
   coral: { name: 'Coral', main: '#FF8A5C', dark: '#D35A30', light: '#FFD9C7', bg: '#FFF0E8' },
   sun: { name: 'Sunny', main: '#FFB52E', dark: '#CE8700', light: '#FFE8B5', bg: '#FFF7DC' },
@@ -8,12 +10,14 @@ export const AVATAR_COLORS = {
   sky: { name: 'Sky', main: '#3B9EFF', dark: '#1C63C9', light: '#CDE7FF', bg: '#E8F4FF' },
   grape: { name: 'Grape', main: '#8B6CFF', dark: '#5D43C7', light: '#DDD3FF', bg: '#F0EBFF' },
   berry: { name: 'Berry', main: '#F25F9E', dark: '#BE3B75', light: '#FFD3E5', bg: '#FFECF5' },
+  ...SHOP_COLORS,
 };
 
 export const AVATAR_CHARACTERS = {
   fox: { key: 'fox', name: 'Fizz the Fox' },
   robo: { key: 'robo', name: 'Bolt the Robot' },
   cat: { key: 'cat', name: 'Pip the Cat' },
+  ...SHOP_CHARACTERS,
 };
 
 export const AVATAR_HATS = {
@@ -22,6 +26,7 @@ export const AVATAR_HATS = {
   hardhat: { key: 'hardhat', name: 'Hard Hat' },
   crown: { key: 'crown', name: 'Star Crown' },
   propeller: { key: 'propeller', name: 'Propeller Cap' },
+  ...SHOP_HATS,
 };
 
 /**
@@ -45,6 +50,7 @@ export const AVATAR_ITEMS = [
   { id: 'hat:hardhat', slot: 'hat', value: 'hardhat', name: 'Hard Hat', cost: 15, blurb: 'Safe for big builds.' },
   { id: 'hat:crown', slot: 'hat', value: 'crown', name: 'Star Crown', cost: 20, blurb: 'For machine royalty.' },
   { id: 'hat:propeller', slot: 'hat', value: 'propeller', name: 'Propeller Cap', cost: 25, blurb: 'Spins when you think!' },
+  ...SHOP_ITEMS,
 ];
 
 export function getAvatarItem(itemId) {
@@ -62,6 +68,24 @@ export function avatarItemTestId(itemId) {
 }
 
 function characterArt(character, c) {
+  if (character === 'owl') {
+    return `
+      <path d="M29 42 25 15 45 32Z" fill="${c.main}" stroke="${c.dark}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M91 42 95 15 75 32Z" fill="${c.main}" stroke="${c.dark}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M32 37 30.5 24 40 32Z" fill="${c.light}"/>
+      <path d="M88 37 89.5 24 80 32Z" fill="${c.light}"/>
+      <path d="M60 28 C84 28 97 44 97 67 C97 89 81 102 60 102 C39 102 23 89 23 67 C23 44 36 28 60 28Z" fill="${c.main}" stroke="${c.dark}" stroke-width="2.6"/>
+      <ellipse cx="60" cy="86" rx="26" ry="15" fill="${c.light}"/>
+      <circle cx="45" cy="61" r="13" fill="#FFF8F0" stroke="${c.dark}" stroke-width="2"/>
+      <circle cx="75" cy="61" r="13" fill="#FFF8F0" stroke="${c.dark}" stroke-width="2"/>
+      <circle cx="46" cy="62" r="5.4" fill="#1E2B4F"/>
+      <circle cx="74" cy="62" r="5.4" fill="#1E2B4F"/>
+      <circle cx="47.8" cy="60" r="1.8" fill="#fff"/>
+      <circle cx="75.8" cy="60" r="1.8" fill="#fff"/>
+      <path d="M60 68 66 76 60 79.5 54 76Z" fill="#FF9E2C" stroke="#C86A00" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M40 84 46 88M44 80 50 84M80 84 74 88M76 80 70 84" fill="none" stroke="${c.dark}" stroke-width="2.2" stroke-linecap="round" opacity=".6"/>
+    `;
+  }
   if (character === 'robo') {
     return `
       <path d="M60 30V17" stroke="${c.dark}" stroke-width="4" stroke-linecap="round"/>
@@ -143,6 +167,52 @@ function hatArt(hat) {
       <circle cx="26" cy="15" r="3.4" fill="#FFD447" stroke="#BA8500" stroke-width="2"/>
       <circle cx="94" cy="15" r="3.4" fill="#FFD447" stroke="#BA8500" stroke-width="2"/>
       <circle cx="60" cy="10" r="3.6" fill="#FFD447" stroke="#BA8500" stroke-width="2"/>
+    `;
+  }
+  if (hat === 'beanie') {
+    return `
+      <path d="M29 39 C29 22 42 11 60 11 C78 11 91 22 91 39Z" fill="#FF7A59" stroke="#B8432A" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M38 21 C32 28 31 33 31 38M50 14 C46 24 45 32 45 38M70 14 C74 24 75 32 75 38M82 21 C88 28 89 33 89 38" fill="none" stroke="#D95B3C" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+      <rect x="27" y="34" width="66" height="12.5" rx="6.2" fill="#FFD447" stroke="#B98200" stroke-width="2.6"/>
+      <path d="M37 35.5v10M47 35.5v10M57 35.5v10M67 35.5v10M77 35.5v10" stroke="#D99B00" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+      <circle cx="60" cy="11.5" r="8" fill="#FFF8F0" stroke="#B8432A" stroke-width="2.4"/>
+    `;
+  }
+  if (hat === 'party') {
+    return `
+      <path d="M60 4 86 38H34Z" fill="#8B6CFF" stroke="#4E36B8" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M50 17h20l4 6H46Z" fill="#FFD447"/>
+      <path d="M44 29h32l4 7H40Z" fill="#FF7A59"/>
+      <path d="M60 4 86 38H34Z" fill="none" stroke="#4E36B8" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="60" cy="5" r="6" fill="#FFD447" stroke="#B98200" stroke-width="2"/>
+    `;
+  }
+  if (hat === 'flower') {
+    const flower = (cx, cy, petal, middle) => `
+      <circle cx="${cx - 5.4}" cy="${cy}" r="4.6" fill="${petal}"/>
+      <circle cx="${cx + 5.4}" cy="${cy}" r="4.6" fill="${petal}"/>
+      <circle cx="${cx}" cy="${cy - 5.4}" r="4.6" fill="${petal}"/>
+      <circle cx="${cx}" cy="${cy + 5.4}" r="4.6" fill="${petal}"/>
+      <circle cx="${cx}" cy="${cy}" r="4.2" fill="${middle}" stroke="${petal}" stroke-width="1.6"/>
+    `;
+    return `
+      <path d="M27 36 C39 25 81 25 93 36" fill="none" stroke="#2FA36B" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M39 30 C37 25 42 22 45 26M61 25 C62 20 68 21 67 26M82 30 C85 25 90 28 86 32" fill="#4CC283" stroke="#2FA36B" stroke-width="1.6"/>
+      ${flower(31, 35, '#FF7A59', '#FFF3B0')}
+      ${flower(45, 29, '#FFD447', '#FF9E2C')}
+      ${flower(60, 27, '#FF7EB6', '#FFF3B0')}
+      ${flower(75, 29, '#FFD447', '#FF9E2C')}
+      ${flower(89, 35, '#8B6CFF', '#FFF3B0')}
+    `;
+  }
+  if (hat === 'wizard') {
+    return `
+      <path d="M34 38 C36 25 46 12 63 4 C73 17 82 27 86 38Z" fill="#6C5CE7" stroke="#2E2475" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M35.5 33 C48 37.5 72 37.5 84.5 33 L86 39 C72 43.5 48 43.5 34 39Z" fill="#FFD447" stroke="#B98200" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M22 37 C34 32 86 32 98 37 C88 43.5 32 43.5 22 37Z" fill="#4B3FA8" stroke="#2E2475" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M53 20l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#FFE066"/>
+      <path d="M69 27l1.2 2.5 2.8.4-2 2 .5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-2 2.8-.4z" fill="#FFE066"/>
+      <circle cx="62" cy="6" r="4.6" fill="#FFD447" stroke="#B98200" stroke-width="2"/>
     `;
   }
   if (hat === 'propeller') {
