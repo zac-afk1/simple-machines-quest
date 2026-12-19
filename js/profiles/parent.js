@@ -14,23 +14,10 @@ import { avatarSVG, AVATAR_ITEMS } from '../rewards/avatar.js';
 import { UNLOCKABLES, earnedUnlockableList } from '../rewards/unlockables.js';
 import { esc, pageHeader, starsHtml, openModal, toast } from '../core/ui.js';
 import { buildReport, copyText } from './report.js';
+import * as gate from './gate.js';
 
 // Passed for this page session only. A reload asks the gate question again.
 let gatePassed = false;
-
-function makeGateQuestion() {
-  const a = 2 + Math.floor(Math.random() * 7);
-  const b = 2 + Math.floor(Math.random() * 7);
-  const answer = a + b;
-  const options = new Set([answer]);
-  const deltas = [-2, -1, 1, 2, 3, 4];
-  while (options.size < 3) {
-    const delta = deltas[Math.floor(Math.random() * deltas.length)];
-    const value = answer + delta;
-    if (value > 0 && value !== answer) options.add(value);
-  }
-  return { a, b, answer, options: [...options].sort((x, y) => x - y) };
-}
 
 /** Clear one child's progress. Keeps the name and the free character choice. */
 export function resetProfileProgress(profile) {
@@ -88,49 +75,178 @@ export function renderParent(root, ctx) {
   const profiles = ctx.state.profiles;
   let selectedId = ctx.profile?.id || profiles[0]?.id || null;
   if (!profiles.some((p) => p.id === selectedId)) selectedId = profiles[0]?.id || null;
-  let gate = makeGateQuestion();
+  let gateState = null;
+
+  function keyLabel(d) {
+    if (d === '.') return 'Decimal point';
+    if (d === '-') return 'Minus';
+    return 'Digit ' + d;
+  }
+
+  function ensureGate(avoid) {
+    if (gateState && !avoid) return gateState;
+    const level = gate.getLevel();
+    const prev = avoid || (gateState ? gateState.question.prompt : null);
+    const q = gate.generate(level, prev);
+    gateState = { level, question: q, entry: '' };
+    gate.setCurrentQuestion(q);
+    return gateState;
+  }
+
+  function renderGateQuestion() {
+    const qEl = root.querySelector('[data-testid="parent-gate-question"]');
+    const aEl = root.querySelector('[data-testid="parent-gate-answer"]');
+    if (qEl && gateState) qEl.textContent = gateState.question.prompt;
+    if (aEl && gateState) aEl.textContent = gateState.entry === '' ? '?' : gateState.entry;
+  }
+
+  function showGateError(text) {
+    const err = root.querySelector('[data-testid="parent-gate-error"]');
+    if (err) { err.hidden = false; err.textContent = text; }
+  }
+
+  function clearGateError() {
+    const err = root.querySelector('[data-testid="parent-gate-error"]');
+    if (err) { err.hidden = true; err.textContent = ''; }
+  }
+
+  function shakeGate() {
+    const gateCard = root.querySelector('[data-testid="parent-gate"]');
+    if (gateCard) {
+      gateCard.classList.remove('is-shake');
+      void gateCard.offsetWidth;
+      gateCard.classList.add('is-shake');
+    }
+  }
 
   function drawGate() {
+    if (!gateState) ensureGate(null);
+    const gs = gateState;
+    const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.', '-'];
+    const keysHtml = digits
+      .map(
+        (d) =>
+          `<button type="button" class="key-btn parent-gate-key" data-action="gate-digit" data-digit="${d}" data-testid="parent-gate-key-${d === '.' ? 'dot' : d === '-' ? 'minus' : d}" aria-label="${keyLabel(d)}">${d}</button>`,
+      )
+      .join('') +
+      `<button type="button" class="key-btn parent-gate-key parent-gate-clear" data-action="gate-clear" data-testid="parent-gate-clear" aria-label="Clear">Clear</button>` +
+      `<button type="button" class="key-btn parent-gate-key parent-gate-backspace" data-action="gate-backspace" data-testid="parent-gate-backspace" aria-label="Backspace">Del</button>` +
+      `<button type="button" class="key-btn parent-gate-key parent-gate-enter" data-action="gate-enter" data-testid="parent-gate-enter" aria-label="Enter">Enter</button>`;
+
     root.innerHTML = `<div class="parent-screen parent-gate-screen" data-testid="parent-gate-screen">
       ${pageHeader({ title: 'Parent View', subtitle: 'Grown-ups', backHash: '#/profiles', backLabel: 'Back to kids and grown-ups' })}
       <section class="card parent-gate" data-testid="parent-gate">
         <span class="parent-gate-icon">${icon('lock', { size: 30 })}</span>
         <h2>Grown-ups only</h2>
         <p>Answer this question to open the parent view. Ask a grown-up if you need help.</p>
-        <p class="parent-gate-question" data-testid="parent-gate-question">What is ${gate.a} + ${gate.b}?</p>
-        <div class="parent-gate-options" role="group" aria-label="Choose the answer">
-          ${gate.options
-            .map(
-              (value) =>
-                `<button type="button" class="parent-gate-option" data-gate-option="${value}" data-testid="parent-gate-option-${value}">${value}</button>`,
-            )
-            .join('')}
+        <p class="parent-gate-question" data-testid="parent-gate-question" aria-live="polite">${esc(gs.question.prompt)}</p>
+        <div class="parent-gate-answer" data-testid="parent-gate-answer" data-gate-answer-display aria-live="polite">${gs.entry === '' ? '?' : esc(gs.entry)}</div>
+        <div class="parent-gate-keypad column-keypad" role="group" aria-label="Number pad" data-testid="parent-gate-keypad">
+          ${keysHtml}
         </div>
-        <p class="parent-gate-error" data-testid="parent-gate-error" hidden>Not quite. Try again.</p>
+        <p class="parent-gate-error" data-testid="parent-gate-error" role="alert" hidden>Not quite. Try again.</p>
       </section>
     </div>`;
 
-    root.querySelectorAll('[data-gate-option]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const value = Number(btn.dataset.gateOption);
-        if (value === gate.answer) {
+    const setEntry = (v) => {
+      if (!gateState) return;
+      gateState.entry = v;
+      renderGateQuestion();
+    };
+
+    root.addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn || btn.disabled) return;
+      const action = btn.dataset.action;
+      if (action === 'gate-digit') {
+        const d = btn.dataset.digit;
+        if (!gateState) return;
+        if (gateState.entry.length >= 12) return;
+        if (d === '.') {
+          if (gateState.entry.indexOf('.') !== -1) return;
+          if (gateState.entry === '' || gateState.entry === '-') gateState.entry += '0';
+          gateState.entry += '.';
+        } else if (d === '-') {
+          if (gateState.entry !== '') return;
+          gateState.entry = '-';
+        } else {
+          gateState.entry += d;
+        }
+        clearGateError();
+        setEntry(gateState.entry);
+        audio.playSfx('tap');
+        return;
+      }
+      if (action === 'gate-clear') {
+        if (!gateState) return;
+        gateState.entry = '';
+        clearGateError();
+        setEntry(gateState.entry);
+        audio.playSfx('tap');
+        return;
+      }
+      if (action === 'gate-backspace') {
+        if (!gateState) return;
+        gateState.entry = gateState.entry.slice(0, -1);
+        clearGateError();
+        setEntry(gateState.entry);
+        audio.playSfx('tap');
+        return;
+      }
+      if (action === 'gate-enter') {
+        if (!gateState) return;
+        const value = Number(gateState.entry);
+        if (gateState.entry === '' || !isFinite(value)) {
+          showGateError('Not quite. Try again.');
+          audio.playSfx('wrong');
+          shakeGate();
+          return;
+        }
+        if (Math.abs(value - gateState.question.answer) < 1e-9) {
           gatePassed = true;
           audio.playSfx('correct');
+          gateState = null;
+          gate.setCurrentQuestion(null);
           draw();
           window.scrollTo(0, 0);
           return;
         }
         audio.playSfx('wrong');
-        const gateCard = root.querySelector('[data-testid="parent-gate"]');
-        const err = root.querySelector('[data-testid="parent-gate-error"]');
-        if (err) err.hidden = false;
-        if (gateCard) {
-          gateCard.classList.remove('is-shake');
-          // Force the shake animation to restart.
-          void gateCard.offsetWidth;
-          gateCard.classList.add('is-shake');
-        }
-      });
+        const prev = gateState.question.prompt;
+        const next = ensureGate(prev);
+        // ensureGate with avoid generates new question but keeps entry? reset entry
+        gateState.entry = '';
+        const q = gateState.question;
+        // ensure gateState already updated
+        clearGateError();
+        renderGateQuestion();
+        showGateError('Not quite. Try again.');
+        shakeGate();
+        return;
+      }
+    });
+
+    // Keyboard support
+    root.addEventListener('keydown', (event) => {
+      if (event.key >= '0' && event.key <= '9') {
+        const btn = root.querySelector(`[data-digit="${event.key}"]`);
+        if (btn) { event.preventDefault(); btn.click(); }
+      } else if (event.key === '.') {
+        const btn = root.querySelector('[data-digit="."]');
+        if (btn) { event.preventDefault(); btn.click(); }
+      } else if (event.key === '-') {
+        const btn = root.querySelector('[data-digit="-"]');
+        if (btn) { event.preventDefault(); btn.click(); }
+      } else if (event.key === 'Backspace') {
+        const btn = root.querySelector('[data-action="gate-backspace"]');
+        if (btn) { event.preventDefault(); btn.click(); }
+      } else if (event.key === 'Enter') {
+        const btn = root.querySelector('[data-action="gate-enter"]');
+        if (btn) { event.preventDefault(); btn.click(); }
+      } else if (event.key === 'Escape' || event.key.toLowerCase() === 'c') {
+        const btn = root.querySelector('[data-action="gate-clear"]');
+        if (btn && event.key.toLowerCase() === 'c' && !(event.target && event.target.tagName === 'INPUT')) { event.preventDefault(); btn.click(); }
+      }
     });
   }
 
@@ -366,6 +482,18 @@ export function renderParent(root, ctx) {
         <p class="parent-tool-status" data-testid="parent-report-status" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="card parent-gate-difficulty" data-testid="gate-difficulty">
+        <h2 class="card-heading">${icon('shield', { size: 20 })} Gate difficulty</h2>
+        <p class="parent-tools-note">Choose how hard the grown-up question is. Applies the next time the gate opens.</p>
+        <div class="gate-difficulty" role="group" aria-label="Gate difficulty">
+          ${['easy', 'standard', 'hard'].map((level) => {
+            const on = gate.getLevel() === level;
+            const label = level === 'easy' ? 'Easier' : level === 'standard' ? 'Standard' : 'Harder';
+            return `<button type="button" class="mini-btn${on ? ' is-selected' : ''}" data-action="gate-difficulty" data-level="${level}" aria-pressed="${on ? 'true' : 'false'}" data-testid="gate-difficulty-${level}">${label}</button>`;
+          }).join('')}
+        </div>
+      </section>
+
       <p class="privacy-note">${icon('lock', { size: 15 })} Progress is saved automatically on this device. No data is sent anywhere.</p>
     </div>`;
 
@@ -424,6 +552,17 @@ export function renderParent(root, ctx) {
         toast(`${name}'s progress was reset.`, { tone: 'success' });
       });
     }
+
+    root.querySelectorAll('[data-action="gate-difficulty"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const level = btn.dataset.level;
+        if (!gate.setLevel(level)) return;
+        audio.playSfx('tap');
+        toast(`Gate difficulty set to ${btn.textContent}.`, { tone: 'success' });
+        draw();
+        window.scrollTo(0, 0);
+      });
+    });
   }
 
   draw();
