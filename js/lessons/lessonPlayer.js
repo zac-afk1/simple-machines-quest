@@ -4,7 +4,7 @@
 import * as audio from '../core/audio.js';
 import { icon } from '../core/icons.js';
 import { esc, confetti } from '../core/ui.js';
-import { getLesson, getNextLessonId } from './index.js';
+import { getLesson, getNextLessonId, isLessonUnlocked } from './index.js';
 import { getBadge } from '../rewards/badges.js';
 import { buildSlideSpeechText, createReadAloud, readAloudButtonHTML } from './readaloud.js';
 
@@ -13,6 +13,10 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 export function renderLessonPlayer(root, ctx, lessonId) {
   const lesson = getLesson(lessonId);
   if (!lesson) {
+    ctx.navigate('#/learn');
+    return null;
+  }
+  if (!isLessonUnlocked(ctx.profile, lessonId)) {
     ctx.navigate('#/learn');
     return null;
   }
