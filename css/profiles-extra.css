@@ -74,6 +74,61 @@
   font-weight: 800;
 }
 
+.parent-gate-answer {
+  margin: 12px auto 4px;
+  min-height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 6px 14px;
+  max-width: 220px;
+  border: 2.5px solid var(--line-strong);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+}
+
+.parent-gate-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.key-btn {
+  min-height: 56px;
+  border: 2.5px solid var(--line-strong);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 3px 0 rgba(30, 43, 79, 0.1);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 900;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  touch-action: manipulation;
+}
+
+.key-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(30, 43, 79, 0.1);
+}
+
+.parent-gate-clear,
+.parent-gate-backspace {
+  font-size: 16px;
+  background: #f2f6fc;
+}
+
+.parent-gate-enter {
+  font-size: 16px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  border-color: var(--blue);
+}
+
 .parent-gate.is-shake {
   animation: parent-gate-shake 0.34s ease;
 }
