@@ -42,6 +42,7 @@ import { BADGES, evaluateBadges } from '../js/rewards/badges.js';
 import { badgeArt } from '../js/rewards/badgeArt.js';
 import { SHOP_ITEMS } from '../js/rewards/shop.js';
 import { buildReport } from '../js/profiles/report.js';
+import * as readaloud from '../js/lessons/readaloud.js';
 
 let passed = 0;
 const failures = [];
@@ -606,6 +607,60 @@ test('finishing all six lessons earns Machine Master', () => {
   assert.equal(p.badges['quiz-whiz'], undefined);
   assert.equal(evaluateBadges(p).length, 0);
   assert.equal(p.coins, 30);
+});
+
+/* ---------- Read-aloud voice ---------- */
+
+test('read-aloud: default choice leaves no saved voice', () => {
+  const storage = {};
+  global.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: (k) => { delete storage[k]; },
+    },
+  };
+  readaloud.saveVoiceChoice(null);
+  assert.equal(readaloud.loadSavedVoice(), null);
+  assert.equal(readaloud.chosenVoice(), null);
+  assert.equal(global.window.localStorage.getItem(readaloud.VOICE_STORAGE_KEY), null);
+});
+
+test('read-aloud: saving a voice survives a reload', () => {
+  const storage = {};
+  global.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: (k) => { delete storage[k]; },
+    },
+  };
+  const voice = { name: 'Test Voice', lang: 'en-US' };
+  readaloud.saveVoiceChoice(voice);
+  // Simulate reload: same storage, fresh read.
+  assert.deepEqual(readaloud.loadSavedVoice(), { name: 'Test Voice', lang: 'en-US' });
+  // englishVoices filters to English.
+  const voices = [
+    { name: 'Test Voice', lang: 'en-US' },
+    { name: 'French Voice', lang: 'fr-FR' },
+  ];
+  assert.deepEqual(readaloud.englishVoices(voices).map((v) => v.name), ['Test Voice']);
+});
+
+test('read-aloud: choosing Default clears the saved voice', () => {
+  const storage = {};
+  global.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: (k) => { delete storage[k]; },
+    },
+  };
+  readaloud.saveVoiceChoice({ name: 'Test Voice', lang: 'en-US' });
+  assert.ok(storage[readaloud.VOICE_STORAGE_KEY]);
+  readaloud.saveVoiceChoice(null);
+  assert.equal(storage[readaloud.VOICE_STORAGE_KEY], undefined);
+  assert.equal(readaloud.loadSavedVoice(), null);
 });
 
 /* ---------- Summary ---------- */
