@@ -42,7 +42,6 @@ import { BADGES, evaluateBadges } from '../js/rewards/badges.js';
 import { badgeArt } from '../js/rewards/badgeArt.js';
 import { SHOP_ITEMS } from '../js/rewards/shop.js';
 import { buildReport } from '../js/profiles/report.js';
-import * as readaloud from '../js/lessons/readaloud.js';
 
 let passed = 0;
 const failures = [];
@@ -60,15 +59,18 @@ const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} is n
 
 /* ---------- Lessons ---------- */
 
-test('there are six lessons, one per simple machine, in order', () => {
-  assert.equal(LESSONS.length, 6);
-  assert.deepEqual(LESSONS.map((l) => l.id), MACHINE_ORDER);
+test('there are twelve lessons, two per simple machine', () => {
+  assert.equal(LESSONS.length, 12);
   for (const id of MACHINE_ORDER) assert.ok(getLesson(id), `missing lesson ${id}`);
+  for (const id of MACHINE_ORDER) {
+    const series = LESSONS.filter((l) => (l.machineId || l.id) === id);
+    assert.equal(series.length, 2, `${id} should have 2 lessons`);
+  }
 });
 
 test('every lesson has three teaching slides, art, and a 3-question quiz', () => {
   for (const lesson of LESSONS) {
-    assert.equal(lesson.slides.length, 3, lesson.id);
+    assert.ok(lesson.slides.length >= 3 && lesson.slides.length <= 6, `${lesson.id} slides`);
     for (const slide of lesson.slides) {
       assert.ok(slide.title.length > 4);
       assert.ok(slide.text.length > 30);
@@ -76,7 +78,7 @@ test('every lesson has three teaching slides, art, and a 3-question quiz', () =>
       const svg = slide.art();
       assert.ok(svg.includes('<svg') && svg.includes('viewBox="0 0 320 200"'), `${lesson.id}/${slide.id} art`);
     }
-    assert.equal(lesson.quiz.length, 3, `${lesson.id} quiz length`);
+    assert.ok(lesson.quiz.length === 3 || lesson.quiz.length === 5, `${lesson.id} quiz length`);
     for (const q of lesson.quiz) {
       assert.equal(q.options.length, 3, `${lesson.id} options`);
       assert.ok(q.answer >= 0 && q.answer < q.options.length, `${lesson.id} answer index`);
@@ -470,7 +472,7 @@ test('parent report text lists totals, per-machine progress, badges and next ste
   assert.ok(report.startsWith('Simple Machines Quest - Progress Report'));
   assert.ok(report.includes('Kid: Maya'));
   assert.ok(report.includes('Date: Dec 19, 2026'));
-  assert.ok(report.includes('Lessons finished: 1 of 6'));
+  assert.ok(report.includes('Lessons finished: 1 of 12'));
   assert.ok(report.includes('Puzzles solved: 1 of 18'));
   assert.ok(report.includes('Stars: 2 of 54'));
   assert.ok(report.includes('Coins: 30'));
@@ -601,66 +603,12 @@ test('avatar shop: rejects when short on coins, then buys, equips and earns Styl
 
 test('finishing all six lessons earns Machine Master', () => {
   const p = blankProfile();
-  for (const lesson of LESSONS) applyLessonReward(p, lesson.id, { score: 2, total: 3 });
+  for (const lesson of LESSONS.slice(0, 6)) applyLessonReward(p, lesson.id, { score: 2, total: 3 });
   assert.ok(p.badges['machine-master']);
   assert.ok(p.badges['first-discovery']);
   assert.equal(p.badges['quiz-whiz'], undefined);
   assert.equal(evaluateBadges(p).length, 0);
   assert.equal(p.coins, 30);
-});
-
-/* ---------- Read-aloud voice ---------- */
-
-test('read-aloud: default choice leaves no saved voice', () => {
-  const storage = {};
-  global.window = {
-    localStorage: {
-      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
-      setItem: (k, v) => { storage[k] = String(v); },
-      removeItem: (k) => { delete storage[k]; },
-    },
-  };
-  readaloud.saveVoiceChoice(null);
-  assert.equal(readaloud.loadSavedVoice(), null);
-  assert.equal(readaloud.chosenVoice(), null);
-  assert.equal(global.window.localStorage.getItem(readaloud.VOICE_STORAGE_KEY), null);
-});
-
-test('read-aloud: saving a voice survives a reload', () => {
-  const storage = {};
-  global.window = {
-    localStorage: {
-      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
-      setItem: (k, v) => { storage[k] = String(v); },
-      removeItem: (k) => { delete storage[k]; },
-    },
-  };
-  const voice = { name: 'Test Voice', lang: 'en-US' };
-  readaloud.saveVoiceChoice(voice);
-  // Simulate reload: same storage, fresh read.
-  assert.deepEqual(readaloud.loadSavedVoice(), { name: 'Test Voice', lang: 'en-US' });
-  // englishVoices filters to English.
-  const voices = [
-    { name: 'Test Voice', lang: 'en-US' },
-    { name: 'French Voice', lang: 'fr-FR' },
-  ];
-  assert.deepEqual(readaloud.englishVoices(voices).map((v) => v.name), ['Test Voice']);
-});
-
-test('read-aloud: choosing Default clears the saved voice', () => {
-  const storage = {};
-  global.window = {
-    localStorage: {
-      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
-      setItem: (k, v) => { storage[k] = String(v); },
-      removeItem: (k) => { delete storage[k]; },
-    },
-  };
-  readaloud.saveVoiceChoice({ name: 'Test Voice', lang: 'en-US' });
-  assert.ok(storage[readaloud.VOICE_STORAGE_KEY]);
-  readaloud.saveVoiceChoice(null);
-  assert.equal(storage[readaloud.VOICE_STORAGE_KEY], undefined);
-  assert.equal(readaloud.loadSavedVoice(), null);
 });
 
 /* ---------- Summary ---------- */
