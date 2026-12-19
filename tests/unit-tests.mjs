@@ -28,8 +28,11 @@ import {
   buyOrEquipAvatarItem,
   starsForTries,
 } from '../js/rewards/rewards.js';
-import { AVATAR_COLORS, AVATAR_HATS, AVATAR_CHARACTERS, AVATAR_ITEMS, avatarSVG, ownsAvatarItem } from '../js/rewards/avatar.js';
+import { AVATAR_COLORS, AVATAR_HATS, AVATAR_CHARACTERS, AVATAR_ITEMS, avatarItemPreview, avatarSVG, ownsAvatarItem } from '../js/rewards/avatar.js';
 import { BADGES, evaluateBadges } from '../js/rewards/badges.js';
+import { badgeArt } from '../js/rewards/badgeArt.js';
+import { SHOP_ITEMS } from '../js/rewards/shop.js';
+import { buildReport } from '../js/profiles/report.js';
 
 let passed = 0;
 const failures = [];
@@ -279,7 +282,127 @@ test('avatar catalog has unique ids and only real looks', () => {
     if (item.slot === 'hat') assert.ok(AVATAR_HATS[item.value], item.id);
   }
   assert.ok(avatarSVG({ character: 'robo', color: 'sky', hat: 'crown' }, { size: 80, bg: true }).includes('<svg'));
-  assert.equal(BADGES.length, 8);
+  assert.equal(BADGES.length, 12);
+});
+
+test('there are 12 badges with unique ids, hints and a picture drawn in code', () => {
+  assert.equal(BADGES.length, 12);
+  assert.equal(new Set(BADGES.map((b) => b.id)).size, BADGES.length);
+  for (const badge of BADGES) {
+    assert.ok(badge.name.length > 3, badge.id);
+    assert.ok(badge.description.length > 8, badge.id);
+    assert.ok(badge.hint && badge.hint.length > 8, badge.id);
+    const earnedArt = badgeArt(badge, { size: 64 });
+    assert.ok(earnedArt.includes('<svg') && earnedArt.includes('</svg>'), `${badge.id} art`);
+    assert.ok(!earnedArt.includes('badge-art-lock'), `${badge.id} earned art has no lock`);
+    assert.ok(badgeArt(badge, { locked: true }).includes('badge-art-lock'), `${badge.id} locked art has a lock`);
+  }
+});
+
+test('Master Builder unlocks after 3 builder successes', () => {
+  const p = blankProfile();
+  applyBuilderReward(p, { success: true, boost: 2 });
+  applyBuilderReward(p, { success: false, boost: 1 });
+  applyBuilderReward(p, { success: true, boost: 3 });
+  assert.equal(p.badges['master-builder'], undefined);
+  const third = applyBuilderReward(p, { success: true, boost: 4 });
+  assert.ok(third.newBadges.includes('master-builder'));
+  assert.ok(p.badges['master-builder']);
+});
+
+test('Seven-Day Streak needs play on 7 days in a row (6 is not enough)', () => {
+  const makeDays = (count) => {
+    const history = [];
+    for (let i = 0; i < count; i += 1) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - i);
+      history.push({ ts: d.getTime(), type: 'puzzle', label: 'Played' });
+    }
+    return history;
+  };
+  const six = blankProfile();
+  six.history = makeDays(6);
+  assert.ok(!evaluateBadges(six).includes('seven-day-streak'));
+  const seven = blankProfile();
+  seven.history = makeDays(7);
+  assert.ok(evaluateBadges(seven).includes('seven-day-streak'));
+  const gap = blankProfile();
+  gap.history = makeDays(7).filter((e, i) => i !== 3);
+  assert.ok(!evaluateBadges(gap).includes('seven-day-streak'));
+});
+
+test('Stellar Solver unlocks after 3 stars on 3 different puzzles', () => {
+  const p = blankProfile();
+  applyPuzzleReward(p, PUZZLES[0].id, { wrongTries: 0 });
+  applyPuzzleReward(p, PUZZLES[1].id, { wrongTries: 0 });
+  assert.equal(p.badges['stellar-solver'], undefined);
+  const third = applyPuzzleReward(p, PUZZLES[2].id, { wrongTries: 0 });
+  assert.ok(third.newBadges.includes('stellar-solver'));
+});
+
+test('Quest Champion needs all six lessons and all six puzzles', () => {
+  const p = blankProfile();
+  for (const lesson of LESSONS) applyLessonReward(p, lesson.id, { score: 2, total: 3 });
+  for (const puzzle of PUZZLES) applyPuzzleReward(p, puzzle.id, { wrongTries: 1 });
+  assert.ok(p.badges['quest-champion']);
+  assert.ok(p.badges['puzzle-pro']);
+  assert.ok(p.badges['machine-master']);
+  assert.equal(p.badges['stellar-solver'], undefined);
+});
+
+test('shop looks: new items draw, buy with coins, equip and persist in the profile', () => {
+  assert.ok(SHOP_ITEMS.length >= 6);
+  for (const item of SHOP_ITEMS) {
+    assert.ok(avatarItemPreview(item, 54).includes('<svg'), item.id);
+  }
+  const p = blankProfile();
+  p.coins = 100;
+  const hat = buyOrEquipAvatarItem(p, 'hat:wizard');
+  assert.equal(hat.ok, true);
+  assert.equal(hat.purchased, true);
+  assert.equal(p.coins, 70);
+  assert.equal(p.avatar.hat, 'wizard');
+  assert.ok(p.unlockedItems.includes('hat:wizard'));
+  const owl = buyOrEquipAvatarItem(p, 'char:owl');
+  assert.equal(owl.ok, true);
+  assert.equal(p.avatar.character, 'owl');
+  assert.equal(p.coins, 40);
+  const color = buyOrEquipAvatarItem(p, 'color:ocean');
+  assert.equal(color.ok, true);
+  assert.equal(p.avatar.color, 'ocean');
+  assert.equal(p.coins, 25);
+  const poor = blankProfile();
+  poor.coins = 5;
+  const short = buyOrEquipAvatarItem(poor, 'hat:wizard');
+  assert.equal(short.ok, false);
+  assert.equal(short.reason, 'coins');
+});
+
+test('parent report text lists totals, per-machine progress, badges and next steps', () => {
+  const p = blankProfile();
+  p.name = 'Maya';
+  applyLessonReward(p, 'lever', { score: 2, total: 3 });
+  applyPuzzleReward(p, 'log-jam', { wrongTries: 1 });
+  applyBuilderReward(p, { success: true, boost: 3 });
+  const report = buildReport(p, { now: new Date(2026, 11, 19) });
+  assert.ok(report.startsWith('Simple Machines Quest - Progress Report'));
+  assert.ok(report.includes('Kid: Maya'));
+  assert.ok(report.includes('Date: Dec 19, 2026'));
+  assert.ok(report.includes('Lessons finished: 1 of 6'));
+  assert.ok(report.includes('Puzzles solved: 1 of 6'));
+  assert.ok(report.includes('Stars: 2 of 18'));
+  assert.ok(report.includes('Coins: 30'));
+  assert.ok(report.includes('Builder challenges: 1 finished from 1 try (best boost 3x)'));
+  assert.ok(report.includes('Badges: 3 of 12'));
+  assert.ok(report.includes('Lever: lesson done, quiz best 2/3; puzzle Log Jam: solved, 2 of 3 stars'));
+  assert.ok(report.includes('Pulley: lesson not done yet; puzzle Well Wishes: not solved yet'));
+  assert.ok(report.includes('First Discovery: Finish your first lesson.'));
+  assert.ok(report.includes('Badges to go'));
+  assert.ok(report.includes('Seven-Day Streak'));
+  const empty = buildReport(blankProfile(), { now: new Date(2026, 0, 2) });
+  assert.ok(empty.includes('Badges earned\n- None yet'));
+  assert.ok(empty.includes('Coins: 0'));
 });
 
 test('puzzle stars: 0 wrong tries = 3, 1 = 2, 2 or more = 1', () => {
