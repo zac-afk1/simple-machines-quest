@@ -6,6 +6,7 @@ import { pageHeader, esc, openModal, toast } from '../core/ui.js';
 import { AVATAR_CHARACTERS, avatarSVG } from '../rewards/avatar.js';
 import { countLearned, countSolved, totalStars } from '../rewards/rewards.js';
 import { PUZZLES } from '../puzzles/puzzleData.js';
+import { LESSONS } from '../lessons/index.js';
 
 const MAX_PROFILES = 5;
 const CHARACTERS = ['fox', 'robo', 'cat'];
@@ -31,7 +32,7 @@ export function renderProfiles(root, ctx) {
             <span class="profile-avatar">${avatarSVG(profile.avatar, { size: 66, bg: true })}</span>
             <div class="grow">
               <div class="profile-name-row"><h2>${esc(profile.name)}</h2>${isActive ? '<span class="pill pill-mint">Playing now</span>' : ''}</div>
-              <p class="profile-stats">${icon('book', { size: 14 })} ${learned}/6 learned · ${icon('puzzle', { size: 14 })} ${solved}/${PUZZLES.length} solved · ${icon('star', { size: 14 })} ${totalStars(profile)} stars · ${icon('coin', { size: 14 })} ${profile.coins}</p>
+              <p class="profile-stats">${icon('book', { size: 14 })} ${learned}/${LESSONS.length} learned · ${icon('puzzle', { size: 14 })} ${solved}/${PUZZLES.length} solved · ${icon('star', { size: 14 })} ${totalStars(profile)} stars · ${icon('coin', { size: 14 })} ${profile.coins}</p>
             </div>
           </div>
           <div class="profile-actions">
