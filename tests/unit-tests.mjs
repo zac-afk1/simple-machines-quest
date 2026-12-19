@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import { MACHINE_ORDER, MACHINES } from '../js/core/machines.js';
 import { LESSONS, getLesson } from '../js/lessons/index.js';
-import { PUZZLES, getPuzzle, PUZZLE_MAP } from '../js/puzzles/puzzleData.js';
+import {
+  BASE_PUZZLE_ORDER,
+  EXTRA_PUZZLES,
+  PUZZLES,
+  getPuzzle,
+  getUnlockRequirement,
+  isPuzzleUnlocked,
+  PUZZLE_MAP,
+} from '../js/puzzles/puzzleData.js';
+import { checkSetup, hasSetupChoice, setupSpots } from '../js/puzzles/setupRules.js';
 import {
   EFFORT_TYPES,
   LOAD_OPTIONS,
@@ -78,9 +87,17 @@ test('every lesson has three teaching slides, art, and a 3-question quiz', () =>
 
 /* ---------- Puzzles ---------- */
 
-test('there are six puzzles, one per machine, with a teach-first concept', () => {
-  assert.equal(PUZZLES.length, 6);
-  assert.deepEqual([...PUZZLES.map((p) => p.machineId)].sort(), [...MACHINE_ORDER].sort());
+test('there are eighteen puzzles: a first puzzle and two extra levels per machine, with a teach-first concept', () => {
+  assert.equal(BASE_PUZZLE_ORDER.length, 6);
+  assert.equal(EXTRA_PUZZLES.length, 12);
+  assert.equal(PUZZLES.length, 18);
+  assert.deepEqual([...BASE_PUZZLE_ORDER.map((p) => p.machineId)].sort(), [...MACHINE_ORDER].sort());
+  for (const id of MACHINE_ORDER) {
+    const series = PUZZLES.filter((p) => p.machineId === id);
+    assert.equal(series.length, 3, `${id} should have 3 levels`);
+    assert.equal(series[0].id, BASE_PUZZLE_ORDER.find((p) => p.machineId === id).id, `${id} first puzzle stays first`);
+  }
+  assert.equal(new Set(PUZZLES.map((p) => p.id)).size, 18, 'puzzle ids are unique');
   for (const puzzle of PUZZLES) {
     assert.ok(PUZZLE_MAP[puzzle.id] && getPuzzle(puzzle.id));
     assert.ok(puzzle.conceptTitle.length > 10);
@@ -109,6 +126,69 @@ test('every puzzle scene draws SVG and contains the animation group for its mach
     assert.ok(svg.includes(animClass[puzzle.machineId]), `${puzzle.id} has ${animClass[puzzle.machineId]}`);
     assert.ok(svg.includes('aria-label='), `${puzzle.id} aria label`);
     assert.ok(svg.includes('</svg>'), `${puzzle.id} closes svg`);
+  }
+});
+
+test('extra levels unlock in order after the first puzzle of their machine', () => {
+  const profile = { puzzles: {} };
+  for (const id of MACHINE_ORDER) {
+    const series = PUZZLES.filter((p) => p.machineId === id);
+    assert.equal(isPuzzleUnlocked(profile, series[0].id), true, `${series[0].id} is always open`);
+    assert.equal(isPuzzleUnlocked(profile, series[1].id), false, `${series[1].id} waits for level 1`);
+    assert.equal(isPuzzleUnlocked(profile, series[2].id), false, `${series[2].id} waits for level 2`);
+    assert.equal(getUnlockRequirement(series[1].id).id, series[0].id);
+    assert.equal(getUnlockRequirement(series[2].id).id, series[1].id);
+    assert.equal(getUnlockRequirement(series[0].id), null);
+  }
+  // Solving level 1 opens level 2 only, and solving level 2 opens level 3.
+  profile.puzzles['log-jam'] = { solved: true };
+  assert.equal(isPuzzleUnlocked(profile, 'stone-lift'), true);
+  assert.equal(isPuzzleUnlocked(profile, 'high-step'), false);
+  assert.equal(isPuzzleUnlocked(profile, 'well-wishes'), true, 'other machines are unaffected');
+  profile.puzzles['stone-lift'] = { solved: true };
+  assert.equal(isPuzzleUnlocked(profile, 'high-step'), true);
+  assert.equal(getUnlockRequirement('stone-lift').id, 'log-jam');
+});
+
+test('every extra level: wrong machine fails, wrong setup fails, the right setup passes', () => {
+  for (const puzzle of EXTRA_PUZZLES) {
+    assert.equal(hasSetupChoice(puzzle), true, `${puzzle.id} has a setup choice`);
+    const spots = setupSpots(puzzle);
+    assert.ok(spots.length >= 2 && spots.length <= 4, `${puzzle.id} offers 2 to 4 spots`);
+    const rightSpots = spots.map((spot, i) => (spot.correct ? i : -1)).filter((i) => i >= 0);
+    assert.equal(rightSpots.length, 1, `${puzzle.id} has exactly one right spot`);
+    const rightIndex = rightSpots[0];
+    assert.equal(puzzle.slot.x, spots[rightIndex].x, `${puzzle.id} slot matches the right spot`);
+    assert.equal(puzzle.slot.y, spots[rightIndex].y, `${puzzle.id} slot matches the right spot`);
+    // Wrong machine on the right spot fails.
+    for (const machineId of MACHINE_ORDER) {
+      if (machineId === puzzle.machineId) continue;
+      const wrongMachine = checkSetup(puzzle, machineId, rightIndex);
+      assert.equal(wrongMachine.ok, false, `${puzzle.id} rejects ${machineId}`);
+      assert.equal(wrongMachine.reason, 'machine');
+    }
+    // Right machine on a wrong spot fails with a friendly message that explains the idea.
+    for (const i of spots.map((_, index) => index)) {
+      if (i === rightIndex) continue;
+      assert.equal(spots[i].correct, false, `${puzzle.id} spot ${i} is not correct`);
+      assert.ok(String(spots[i].fail || '').length > 30, `${puzzle.id} spot ${i} explains why it fails`);
+      const wrongSpot = checkSetup(puzzle, puzzle.machineId, i);
+      assert.equal(wrongSpot.ok, false, `${puzzle.id} rejects spot ${i}`);
+      assert.equal(wrongSpot.reason, 'setup');
+      assert.equal(wrongSpot.message, spots[i].fail);
+    }
+    // The right machine on the right spot passes.
+    const win = checkSetup(puzzle, puzzle.machineId, rightIndex);
+    assert.equal(win.ok, true, `${puzzle.id} solves with the right setup`);
+    assert.equal(win.reason, 'solve');
+  }
+  // First puzzles keep the single-spot rule.
+  for (const puzzle of BASE_PUZZLE_ORDER) {
+    assert.equal(hasSetupChoice(puzzle), false);
+    assert.equal(setupSpots(puzzle).length, 1);
+    assert.equal(checkSetup(puzzle, puzzle.machineId, 0).ok, true);
+    const wrong = MACHINE_ORDER.find((m) => m !== puzzle.machineId);
+    assert.equal(checkSetup(puzzle, wrong, 0).ok, false);
   }
 });
 
@@ -390,8 +470,8 @@ test('parent report text lists totals, per-machine progress, badges and next ste
   assert.ok(report.includes('Kid: Maya'));
   assert.ok(report.includes('Date: Dec 19, 2026'));
   assert.ok(report.includes('Lessons finished: 1 of 6'));
-  assert.ok(report.includes('Puzzles solved: 1 of 6'));
-  assert.ok(report.includes('Stars: 2 of 18'));
+  assert.ok(report.includes('Puzzles solved: 1 of 18'));
+  assert.ok(report.includes('Stars: 2 of 54'));
   assert.ok(report.includes('Coins: 30'));
   assert.ok(report.includes('Builder challenges: 1 finished from 1 try (best boost 3x)'));
   assert.ok(report.includes('Badges: 3 of 12'));
@@ -454,9 +534,23 @@ test('puzzle reward: first 3-star solve pays 30 coins; replays never double-pay 
 
 test('solving all six puzzles earns Puzzle Pro', () => {
   const p = blankProfile();
-  for (const puzzle of PUZZLES) applyPuzzleReward(p, puzzle.id, { wrongTries: 0 });
+  for (const puzzle of BASE_PUZZLE_ORDER) applyPuzzleReward(p, puzzle.id, { wrongTries: 0 });
   assert.ok(p.badges['puzzle-pro']);
   assert.equal(p.coins, 180);
+});
+
+test('extra levels pay stars and coins with the same rules as first puzzles', () => {
+  const p = blankProfile();
+  const first = applyPuzzleReward(p, 'stone-lift', { wrongTries: 0 });
+  assert.equal(first.stars, 3);
+  assert.equal(first.coinsEarned, 30);
+  const second = applyPuzzleReward(p, 'high-step', { wrongTries: 1 });
+  assert.equal(second.stars, 2);
+  assert.equal(second.coinsEarned, 20);
+  p.puzzles['log-jam'] = { solved: true, bestStars: 3 };
+  p.puzzles['stone-lift'] = { solved: true, bestStars: 3 };
+  assert.equal(isPuzzleUnlocked(p, 'high-step'), true);
+  assert.equal(p.coins, 50);
 });
 
 test('builder reward: first success pays 5 coins and earns Contraption Captain', () => {
