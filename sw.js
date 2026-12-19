@@ -1,7 +1,7 @@
 // Offline cache for Simple Machines Quest. No network calls are needed after the first load.
 // Bump CACHE_VERSION whenever any shipped file changes so phones fetch the new version.
 
-const CACHE_VERSION = 'smq-v5';
+const CACHE_VERSION = 'smq-v6';
 
 const ASSETS = [
   './',
@@ -13,6 +13,7 @@ const ASSETS = [
   './css/puzzles.css',
   './css/puzzles-extra.css',
   './css/builder.css',
+  './css/builder-extra.css',
   './css/rewards.css',
   './css/rewards-extra.css',
   './css/profiles.css',
@@ -49,6 +50,11 @@ const ASSETS = [
   './js/puzzles/levels-screw-3.js',
   './js/builder/physics.js',
   './js/builder/builderScreen.js',
+  './js/builder/parts.js',
+  './js/builder/challenges.js',
+  './js/builder/sim.js',
+  './js/builder/store.js',
+  './js/builder/contraption.js',
   './js/rewards/avatar.js',
   './js/rewards/badges.js',
   './js/rewards/badgeArt.js',
