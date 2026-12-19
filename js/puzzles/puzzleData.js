@@ -3,6 +3,18 @@
 // the puzzle is solved carry an "anim-..." class. See css/puzzles.css for their animations.
 
 import { MACHINE_ORDER } from '../core/machines.js';
+import lever2 from './levels-lever-2.js';
+import lever3 from './levels-lever-3.js';
+import pulley2 from './levels-pulley-2.js';
+import pulley3 from './levels-pulley-3.js';
+import wheel2 from './levels-wheel-axle-2.js';
+import wheel3 from './levels-wheel-axle-3.js';
+import inclined2 from './levels-inclined-plane-2.js';
+import inclined3 from './levels-inclined-plane-3.js';
+import wedge2 from './levels-wedge-2.js';
+import wedge3 from './levels-wedge-3.js';
+import screw2 from './levels-screw-2.js';
+import screw3 from './levels-screw-3.js';
 
 /* ------------------------------------------------------------------ */
 /* Scene art                                                           */
@@ -247,7 +259,7 @@ export const nailedItScene = () => `
 /* Puzzle levels                                                       */
 /* ------------------------------------------------------------------ */
 
-export const PUZZLES = [
+const BASE_PUZZLES = [
   {
     id: 'log-jam',
     order: 1,
@@ -352,6 +364,31 @@ export const PUZZLES = [
   },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Extra levels: levels 2 and 3 of each machine                        */
+/* ------------------------------------------------------------------ */
+
+/** The first puzzle of each machine, in machine order. */
+export const BASE_PUZZLE_ORDER = BASE_PUZZLES;
+
+/** Level 2 and level 3 for each machine, in machine order. */
+export const EXTRA_LEVELS = {
+  lever: [lever2, lever3],
+  pulley: [pulley2, pulley3],
+  'wheel-axle': [wheel2, wheel3],
+  'inclined-plane': [inclined2, inclined3],
+  wedge: [wedge2, wedge3],
+  screw: [screw2, screw3],
+};
+
+export const EXTRA_PUZZLES = MACHINE_ORDER.flatMap((machineId) => EXTRA_LEVELS[machineId] || []);
+
+// Full trail: for each machine, its first puzzle and then its two extra levels.
+export const PUZZLES = MACHINE_ORDER.flatMap((machineId) => [
+  ...BASE_PUZZLES.filter((puzzle) => puzzle.machineId === machineId),
+  ...(EXTRA_LEVELS[machineId] || []),
+]);
+
 export const PUZZLE_MAP = Object.fromEntries(PUZZLES.map((puzzle) => [puzzle.id, puzzle]));
 
 export function getPuzzle(id) {
@@ -362,6 +399,21 @@ export function getNextPuzzleId(id) {
   const index = PUZZLES.findIndex((puzzle) => puzzle.id === id);
   if (index === -1 || index === PUZZLES.length - 1) return null;
   return PUZZLES[index + 1].id;
+}
+
+/** The puzzle that must be solved before this one opens. First puzzles return null. */
+export function getUnlockRequirement(puzzleId) {
+  const puzzle = PUZZLE_MAP[puzzleId];
+  if (!puzzle) return null;
+  const series = PUZZLES.filter((p) => p.machineId === puzzle.machineId);
+  const index = series.findIndex((p) => p.id === puzzleId);
+  return index > 0 ? series[index - 1] : null;
+}
+
+/** First puzzles are always open. Level 2 opens after level 1, and level 3 after level 2. */
+export function isPuzzleUnlocked(profile, puzzleId) {
+  const prev = getUnlockRequirement(puzzleId);
+  return !prev || !!profile?.puzzles?.[prev.id]?.solved;
 }
 
 /** First puzzle that is not solved yet, matched to the given machine when possible. */
