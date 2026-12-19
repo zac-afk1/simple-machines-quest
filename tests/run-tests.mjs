@@ -66,14 +66,23 @@ async function dismissCelebration() {
   }
 }
 
+async function typeGateAnswer(answer) {
+  const str = String(answer);
+  for (const ch of str) {
+    if (ch === '.') await page.click(T('parent-gate-key-dot'));
+    else if (ch === '-') await page.click(T('parent-gate-key-minus'));
+    else await page.click(T(`parent-gate-key-${ch}`));
+    await page.waitForTimeout(30);
+  }
+  await page.click(T('parent-gate-enter'));
+}
+
 async function passParentGate() {
   await page.waitForSelector(T('parent-gate'));
   assert.equal(await page.locator(T('parent-screen')).count(), 0, 'parent view is blocked by the gate');
-  const question = await text(T('parent-gate-question'));
-  const match = question.match(/(\d+)\s*\+\s*(\d+)/);
-  assert.ok(match, `gate question: ${question}`);
-  const answer = Number(match[1]) + Number(match[2]);
-  await page.click(T(`parent-gate-option-${answer}`));
+  const q = await page.evaluate(() => window.SMQ.gate.getCurrentQuestion());
+  assert.ok(q && q.prompt, 'gate question present');
+  await typeGateAnswer(q.answer);
   await page.waitForSelector(T('parent-screen'));
 }
 
