@@ -53,6 +53,27 @@ const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('smq.sav
 const profile = () => page.evaluate(() => window.SMQ.getActiveProfile());
 const audioState = () => page.evaluate(() => window.SMQ.getAudioState());
 
+async function dismissCelebration() {
+  for (let i = 0; i < 5; i += 1) {
+    const overlay = page.locator(T('badge-celebration'));
+    if (!(await overlay.count())) return;
+    await page.click(T('badge-celebration-close'));
+    await overlay.first().waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForTimeout(80);
+  }
+}
+
+async function passParentGate() {
+  await page.waitForSelector(T('parent-gate'));
+  assert.equal(await page.locator(T('parent-screen')).count(), 0, 'parent view is blocked by the gate');
+  const question = await text(T('parent-gate-question'));
+  const match = question.match(/(\d+)\s*\+\s*(\d+)/);
+  assert.ok(match, `gate question: ${question}`);
+  const answer = Number(match[1]) + Number(match[2]);
+  await page.click(T(`parent-gate-option-${answer}`));
+  await page.waitForSelector(T('parent-screen'));
+}
+
 try {
   const name = 'Test Kid';
 
@@ -123,6 +144,8 @@ try {
     assert.equal(p.lessons.lever.bestScore, 2);
     assert.ok(p.badges['first-discovery']);
     assert.ok(!p.badges['quiz-whiz']);
+    await page.waitForSelector(T('badge-celebration'));
+    await dismissCelebration();
     await page.click(T('lesson-finish'));
     await page.waitForSelector(T('learn-screen'));
   });
@@ -146,6 +169,7 @@ try {
     const p = await profile();
     assert.equal(p.coins, 10);
     assert.ok(p.badges['quiz-whiz']);
+    await dismissCelebration();
     await page.click(T('lesson-finish'));
     await page.waitForSelector(T('learn-screen'));
   });
@@ -169,7 +193,7 @@ try {
     // Correct machine.
     await page.click(T('puzzle-machine-lever'));
     await page.click(T('puzzle-slot-0'));
-    await page.waitForSelector(T('puzzle-stage.is-solved'));
+    await page.waitForSelector('[data-testid="puzzle-stage"].is-solved');
     await page.waitForSelector(T('puzzle-result'), { timeout: 8000 });
     assert.equal(await page.locator(T('puzzle-result')).getAttribute('data-stars'), '2');
     assert.equal(await page.locator(T('puzzle-result')).getAttribute('data-coins'), '20');
@@ -179,6 +203,7 @@ try {
     assert.equal(p.puzzles['log-jam'].solved, true);
     assert.equal(p.puzzles['log-jam'].bestStars, 2);
     assert.ok(p.badges['puzzle-pioneer']);
+    await dismissCelebration();
     await page.click(T('puzzle-finish'));
     await page.waitForSelector(T('puzzles-screen'));
   });
@@ -207,6 +232,7 @@ try {
     assert.equal(p.builder.runs, 1);
     assert.equal(p.builder.successes, 1);
     assert.ok(p.badges['contraption-captain']);
+    await dismissCelebration();
   });
 
   await step('builder: no machine at 10 N fails with coaching and no reward', async () => {
@@ -285,7 +311,7 @@ try {
   await step('rewards: buying a hat spends coins, equips it, and earns Style Star', async () => {
     await page.click(T('nav-rewards'));
     await page.waitForSelector(T('rewards-screen'));
-    assert.equal(await page.locator('.badge-card').count(), 8);
+    assert.equal(await page.locator('.badge-card').count(), 12);
     await page.click(T('avatar-tab-hat'));
     await page.waitForSelector(T('avatar-item-hat-hardhat'));
     assert.ok((await text(T('avatar-item-hat-hardhat'))).includes('15'));
@@ -298,6 +324,7 @@ try {
     assert.ok(p.badges['style-star']);
     assert.equal(await text(T('topbar-coins')), '20');
     assert.ok((await text(T('avatar-item-hat-hardhat'))).includes('Wearing'));
+    await dismissCelebration();
   });
 
   await step('profiles: add a second kid, switch back, and see per-kid progress in parent view', async () => {
@@ -325,7 +352,7 @@ try {
     await page.click(T('topbar-profile'));
     await page.waitForSelector(T('profiles-screen'));
     await page.click(T('profiles-parent-link'));
-    await page.waitForSelector(T('parent-screen'));
+    await passParentGate();
     await page.click(T(`parent-kid-tab-${kidId}`));
     await page.waitForTimeout(200);
     assert.equal(await page.locator(T('parent-kid-card')).getAttribute('data-kid'), kidId);
@@ -333,7 +360,7 @@ try {
     assert.ok(card.includes('2/6'), `machines learned in: ${card}`);
     assert.ok(card.includes('1/6'), 'puzzles solved');
     assert.ok(card.includes('2/18'), 'stars earned');
-    assert.ok(card.includes('5/8'), 'badges');
+    assert.ok(card.includes('5/12'), 'badges');
     assert.ok((await text(T('parent-machine-lever'))).includes('Quiz best 2/3'));
     assert.ok((await text(T('parent-puzzle-log-jam'))).includes('Solved after 1 wrong try'));
     assert.equal(await page.locator(T('parent-chart') + ' .chart-col').count(), 7);
