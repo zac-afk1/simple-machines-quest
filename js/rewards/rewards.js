@@ -5,6 +5,7 @@ import { pushHistory } from '../core/state.js';
 import { machineName } from '../core/machines.js';
 import { evaluateBadges } from './badges.js';
 import { getAvatarItem, ownsAvatarItem } from './avatar.js';
+import { evaluateUnlockables } from './unlockables.js';
 
 export const COINS_PER_STAR = 10;
 export const LESSON_COIN_BONUS = 5;
@@ -48,7 +49,8 @@ export function applyLessonReward(profile, lessonId, { score = 0, total = 3 } = 
     });
   }
   const newBadges = evaluateBadges(profile);
-  return { firstTime, coinsEarned, newBadges, bestScore, improved: score > prevBest };
+  const newUnlockables = evaluateUnlockables(profile);
+  return { firstTime, coinsEarned, newBadges, newUnlockables, bestScore, improved: score > prevBest };
 }
 
 export function applyPuzzleReward(profile, puzzleId, { wrongTries = 0 } = {}) {
@@ -79,7 +81,9 @@ export function applyPuzzleReward(profile, puzzleId, { wrongTries = 0 } = {}) {
     });
   }
   const newBadges = evaluateBadges(profile);
+  const newUnlockables = evaluateUnlockables(profile);
   return {
+    newUnlockables,
     stars,
     prevBest,
     bestStars,
@@ -114,7 +118,8 @@ export function applyBuilderReward(profile, { success = false, boost = 1 } = {})
     }
   }
   const newBadges = evaluateBadges(profile);
-  return { firstSuccess, coinsEarned, newBadges, bestBoost: profile.builder.bestBoost };
+  const newUnlockables = evaluateUnlockables(profile);
+  return { firstSuccess, coinsEarned, newBadges, newUnlockables, bestBoost: profile.builder.bestBoost };
 }
 
 /**
@@ -144,7 +149,8 @@ export function buyOrEquipAvatarItem(profile, itemId) {
   }
   profile.avatar = { ...profile.avatar, [item.slot]: item.value };
   const newBadges = evaluateBadges(profile);
-  return { ok: true, purchased, coinsSpent, newBadges, item };
+  const newUnlockables = evaluateUnlockables(profile);
+  return { ok: true, purchased, coinsSpent, newBadges, newUnlockables, item };
 }
 
 export function countLearned(profile) {
