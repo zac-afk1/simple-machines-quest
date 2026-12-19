@@ -1,0 +1,400 @@
+// Fast data and physics checks. No npm, no browser needed: run `node tests/unit-tests.mjs`.
+import assert from 'node:assert/strict';
+import { MACHINE_ORDER, MACHINES } from '../js/core/machines.js';
+import { LESSONS, getLesson } from '../js/lessons/index.js';
+import { PUZZLES, getPuzzle, PUZZLE_MAP } from '../js/puzzles/puzzleData.js';
+import {
+  EFFORT_TYPES,
+  LOAD_OPTIONS,
+  MAX_MACHINES,
+  addMachine,
+  computeContraption,
+  defaultConfigId,
+  formatBoost,
+  formatDistance,
+  formatNewtons,
+  getConfigs,
+  machineMA,
+  makeMachine,
+  normalizeMachines,
+  rampMA,
+  removeMachineAt,
+  setMachineConfig,
+} from '../js/builder/physics.js';
+import {
+  applyBuilderReward,
+  applyLessonReward,
+  applyPuzzleReward,
+  buyOrEquipAvatarItem,
+  starsForTries,
+} from '../js/rewards/rewards.js';
+import { AVATAR_COLORS, AVATAR_HATS, AVATAR_CHARACTERS, AVATAR_ITEMS, avatarSVG, ownsAvatarItem } from '../js/rewards/avatar.js';
+import { BADGES, evaluateBadges } from '../js/rewards/badges.js';
+
+let passed = 0;
+const failures = [];
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`ok ${passed} - ${name}`);
+  } catch (err) {
+    failures.push({ name, message: err.message });
+    console.error(`FAIL - ${name}\n      ${err.message}`);
+  }
+}
+const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} is not close to ${b}`);
+
+/* ---------- Lessons ---------- */
+
+test('there are six lessons, one per simple machine, in order', () => {
+  assert.equal(LESSONS.length, 6);
+  assert.deepEqual(LESSONS.map((l) => l.id), MACHINE_ORDER);
+  for (const id of MACHINE_ORDER) assert.ok(getLesson(id), `missing lesson ${id}`);
+});
+
+test('every lesson has three teaching slides, art, and a 3-question quiz', () => {
+  for (const lesson of LESSONS) {
+    assert.equal(lesson.slides.length, 3, lesson.id);
+    for (const slide of lesson.slides) {
+      assert.ok(slide.title.length > 4);
+      assert.ok(slide.text.length > 30);
+      assert.equal(typeof slide.art, 'function');
+      const svg = slide.art();
+      assert.ok(svg.includes('<svg') && svg.includes('viewBox="0 0 320 200"'), `${lesson.id}/${slide.id} art`);
+    }
+    assert.equal(lesson.quiz.length, 3, `${lesson.id} quiz length`);
+    for (const q of lesson.quiz) {
+      assert.equal(q.options.length, 3, `${lesson.id} options`);
+      assert.ok(q.answer >= 0 && q.answer < q.options.length, `${lesson.id} answer index`);
+      assert.equal(new Set(q.options).size, 3, `${lesson.id} unique options`);
+      assert.ok(q.explain.length > 15);
+    }
+  }
+});
+
+/* ---------- Puzzles ---------- */
+
+test('there are six puzzles, one per machine, with a teach-first concept', () => {
+  assert.equal(PUZZLES.length, 6);
+  assert.deepEqual([...PUZZLES.map((p) => p.machineId)].sort(), [...MACHINE_ORDER].sort());
+  for (const puzzle of PUZZLES) {
+    assert.ok(PUZZLE_MAP[puzzle.id] && getPuzzle(puzzle.id));
+    assert.ok(puzzle.conceptTitle.length > 10);
+    assert.ok(puzzle.conceptText.length > 60);
+    assert.ok(puzzle.remember.length > 10);
+    assert.ok(puzzle.hint.length > 10);
+    assert.ok(puzzle.explanation.length > 20);
+    assert.ok(puzzle.slot.x > 0 && puzzle.slot.x < 360, `${puzzle.id} slot x`);
+    assert.ok(puzzle.slot.y > 0 && puzzle.slot.y < 240, `${puzzle.id} slot y`);
+    assert.ok(MACHINES[puzzle.machineId], `${puzzle.id} machine meta`);
+  }
+});
+
+test('every puzzle scene draws SVG and contains the animation group for its machine', () => {
+  const animClass = {
+    lever: 'anim-lever',
+    pulley: 'anim-pulley',
+    'wheel-axle': 'anim-wheels',
+    'inclined-plane': 'anim-ramp',
+    wedge: 'anim-wedge',
+    screw: 'anim-screw',
+  };
+  for (const puzzle of PUZZLES) {
+    const svg = puzzle.scene().trim();
+    assert.ok(svg.startsWith('<svg') && svg.includes('viewBox="0 0 360 240"'), `${puzzle.id} svg`);
+    assert.ok(svg.includes(animClass[puzzle.machineId]), `${puzzle.id} has ${animClass[puzzle.machineId]}`);
+    assert.ok(svg.includes('aria-label='), `${puzzle.id} aria label`);
+    assert.ok(svg.includes('</svg>'), `${puzzle.id} closes svg`);
+  }
+});
+
+/* ---------- Physics ---------- */
+
+test('no machine means a direct lift: 20 N load needs 20 N effort', () => {
+  const r = computeContraption({ machines: [], loadN: 20, effortN: 10, effortType: 'push' });
+  assert.equal(r.steps.length, 0);
+  close(r.effortNeededN, 20);
+  close(r.totalMA, 1);
+  close(r.effortDistanceM, 1);
+  assert.equal(r.success, false);
+});
+
+test('adding any one machine with its default setup succeeds with 10 N for a 20 N crate', () => {
+  for (const id of MACHINE_ORDER) {
+    const r = computeContraption({ machines: [makeMachine(id)], loadN: 20, effortN: 10, effortType: 'pull' });
+    assert.equal(r.success, true, `${id} should succeed`);
+    assert.ok(r.effortNeededN <= 10 + 1e-9, `${id} needed ${r.effortNeededN}`);
+    assert.ok(r.totalMA > 1, `${id} boost ${r.totalMA}`);
+    assert.equal(r.steps.length, 1);
+  }
+});
+
+test('documented mechanical advantages are real physics values', () => {
+  close(machineMA('lever', 'middle'), 1);
+  close(machineMA('lever', 'near-load'), 2);
+  close(machineMA('lever', 'very-near'), 3);
+  close(machineMA('pulley', 'fixed'), 1, 1e-9);
+  close(machineMA('pulley', 'movable'), 2);
+  close(machineMA('wheel-axle', 'small'), 2);
+  close(machineMA('wheel-axle', 'big'), 3);
+  close(machineMA('inclined-plane', 'steep'), rampMA(45));
+  close(machineMA('inclined-plane', 'medium'), rampMA(30));
+  close(machineMA('inclined-plane', 'gentle'), rampMA(20));
+  close(rampMA(30), 2, 1e-9);
+  close(rampMA(20), 2.9238044, 1e-6);
+  close(machineMA('wedge', 'wide'), 2);
+  close(machineMA('wedge', 'sharp'), 4);
+  close(machineMA('screw', 'wide-thread'), 3);
+  close(machineMA('screw', 'fine-thread'), 6);
+});
+
+test('a movable pulley halves the push and doubles the pull distance', () => {
+  const movable = computeContraption({ machines: [{ type: 'pulley', config: 'movable' }], loadN: 20, effortN: 10 });
+  close(movable.effortNeededN, 10);
+  close(movable.totalMA, 2);
+  close(movable.effortDistanceM, 2);
+  assert.equal(movable.success, true);
+  const fixed = computeContraption({ machines: [{ type: 'pulley', config: 'fixed' }], loadN: 20, effortN: 10 });
+  close(fixed.effortNeededN, 20);
+  close(fixed.totalMA, 1);
+  close(fixed.effortDistanceM, 1);
+  assert.equal(fixed.success, false);
+  assert.match(fixed.steps[0].fact, /direction only/i);
+});
+
+test('a ramp makes lifting easier but longer: gentle is easier and longer than steep', () => {
+  const gentle = computeContraption({ machines: [{ type: 'inclined-plane', config: 'gentle' }], loadN: 30, effortN: 20 });
+  const steep = computeContraption({ machines: [{ type: 'inclined-plane', config: 'steep' }], loadN: 30, effortN: 20 });
+  assert.ok(gentle.effortNeededN < steep.effortNeededN);
+  assert.ok(gentle.effortDistanceM > steep.effortDistanceM);
+  close(gentle.effortNeededN, 30 / rampMA(20));
+  close(steep.effortNeededN, 30 / rampMA(45));
+  assert.equal(gentle.success, true);
+});
+
+test('forces multiply through a chain and effort distance grows by the same total MA', () => {
+  const twoPulleys = computeContraption({
+    machines: [
+      { type: 'pulley', config: 'movable' },
+      { type: 'pulley', config: 'movable' },
+    ],
+    loadN: 20,
+    effortN: 5,
+  });
+  close(twoPulleys.totalMA, 4);
+  close(twoPulleys.effortNeededN, 5);
+  close(twoPulleys.effortDistanceM, 4);
+  assert.equal(twoPulleys.success, true);
+  const notEnough = computeContraption({
+    machines: [
+      { type: 'pulley', config: 'movable' },
+      { type: 'pulley', config: 'movable' },
+    ],
+    loadN: 20,
+    effortN: 4,
+  });
+  assert.equal(notEnough.success, false);
+  const triple = computeContraption({
+    machines: [
+      { type: 'screw', config: 'fine-thread' },
+      { type: 'wedge', config: 'sharp' },
+      { type: 'inclined-plane', config: 'gentle' },
+    ],
+    loadN: 20,
+    effortN: 1,
+  });
+  close(triple.totalMA, 6 * 4 * rampMA(20));
+  close(triple.effortNeededN, 20 / (6 * 4 * rampMA(20)));
+  close(triple.effortDistanceM, triple.totalMA);
+  assert.equal(triple.steps.length, 3);
+  assert.equal(triple.success, true);
+  close(triple.steps[0].effortOutN, triple.steps[1].effortInN);
+  close(triple.steps[1].effortOutN, triple.steps[2].effortInN);
+});
+
+test('the bench holds at most three machines and supports every machine type', () => {
+  let list = [];
+  for (const id of MACHINE_ORDER) list = addMachine(list, id);
+  assert.equal(list.length, MAX_MACHINES);
+  assert.equal(MAX_MACHINES, 3);
+  assert.deepEqual(list.map((m) => m.type), ['lever', 'pulley', 'wheel-axle']);
+  assert.deepEqual(removeMachineAt(list, 1).map((m) => m.type), ['lever', 'wheel-axle']);
+  assert.deepEqual(setMachineConfig(list, 0, 'middle'), [
+    { type: 'lever', config: 'middle' },
+    { type: 'pulley', config: 'movable' },
+    { type: 'wheel-axle', config: 'big' },
+  ]);
+  assert.equal(normalizeMachines([{ type: 'bogus' }, { type: 'screw', config: 'nope' }]).length, 1);
+  assert.equal(addMachine(list, 'screw').length, 3);
+  for (const id of MACHINE_ORDER) {
+    assert.equal(defaultConfigId(id), getConfigs(id)[getConfigs(id).length - 1].id);
+    assert.ok(getConfigs(id).length >= 2);
+  }
+});
+
+test('effort kinds include push, pull and weight; loads include the defaults', () => {
+  assert.deepEqual(EFFORT_TYPES.map((e) => e.id), ['push', 'pull', 'weight']);
+  assert.ok(LOAD_OPTIONS.includes(20));
+  assert.equal(new Set(LOAD_OPTIONS).size, LOAD_OPTIONS.length);
+});
+
+test('number formatting stays child-friendly', () => {
+  assert.equal(formatNewtons(20), '20 N');
+  assert.equal(formatNewtons(6.6666), '6.7 N');
+  assert.equal(formatNewtons(13.3333), '13.4 N');
+  assert.equal(formatNewtons(10.26), '10.3 N');
+  assert.equal(formatNewtons(0.285), '0.29 N');
+  // The shown "needs" value must never look equal to a smaller whole-number effort that fails.
+  assert.ok(parseFloat(formatNewtons(40 / 3)) > 13 && parseFloat(formatNewtons(30 / rampMA(20))) > 10);
+  assert.equal(formatBoost(3), '3×');
+  assert.equal(formatBoost(2.9238), '2.9×');
+  assert.equal(formatBoost(1.4142), '1.4×');
+  assert.equal(formatDistance(1), '1 m');
+  assert.equal(formatDistance(2.9238), '2.9 m');
+});
+
+/* ---------- Rewards, badges and avatar ---------- */
+
+function blankProfile() {
+  return {
+    id: 'test',
+    name: 'Tester',
+    avatar: { character: 'fox', color: 'coral', hat: 'explorer' },
+    coins: 0,
+    lessons: {},
+    puzzles: {},
+    badges: {},
+    unlockedItems: [],
+    builder: { runs: 0, successes: 0, bestBoost: 0, lastAt: null },
+    history: [],
+  };
+}
+
+test('avatar catalog has unique ids and only real looks', () => {
+  assert.equal(new Set(AVATAR_ITEMS.map((i) => i.id)).size, AVATAR_ITEMS.length);
+  for (const item of AVATAR_ITEMS) {
+    if (item.slot === 'character') assert.ok(AVATAR_CHARACTERS[item.value], item.id);
+    if (item.slot === 'color') assert.ok(AVATAR_COLORS[item.value], item.id);
+    if (item.slot === 'hat') assert.ok(AVATAR_HATS[item.value], item.id);
+  }
+  assert.ok(avatarSVG({ character: 'robo', color: 'sky', hat: 'crown' }, { size: 80, bg: true }).includes('<svg'));
+  assert.equal(BADGES.length, 8);
+});
+
+test('puzzle stars: 0 wrong tries = 3, 1 = 2, 2 or more = 1', () => {
+  assert.equal(starsForTries(0), 3);
+  assert.equal(starsForTries(1), 2);
+  assert.equal(starsForTries(2), 1);
+  assert.equal(starsForTries(9), 1);
+});
+
+test('lesson reward: first finish pays 5 coins and evaluates badges', () => {
+  const p = blankProfile();
+  const r1 = applyLessonReward(p, 'lever', { score: 3, total: 3 });
+  assert.equal(r1.firstTime, true);
+  assert.equal(r1.coinsEarned, 5);
+  assert.equal(p.coins, 5);
+  assert.equal(p.lessons.lever.completed, true);
+  assert.equal(p.lessons.lever.bestScore, 3);
+  assert.ok(r1.newBadges.includes('first-discovery'));
+  assert.ok(r1.newBadges.includes('quiz-whiz'));
+  const r2 = applyLessonReward(p, 'lever', { score: 3, total: 3 });
+  assert.equal(r2.firstTime, false);
+  assert.equal(r2.coinsEarned, 0);
+  assert.equal(p.coins, 5);
+  assert.equal(p.lessons.lever.plays, 2);
+});
+
+test('puzzle reward: first 3-star solve pays 30 coins; replays never double-pay for lower stars', () => {
+  const p = blankProfile();
+  const first = applyPuzzleReward(p, 'log-jam', { wrongTries: 0 });
+  assert.equal(first.stars, 3);
+  assert.equal(first.coinsEarned, 30);
+  assert.equal(p.coins, 30);
+  assert.ok(first.newBadges.includes('puzzle-pioneer'));
+  assert.ok(first.newBadges.includes('three-star-hero'));
+  const replayWorse = applyPuzzleReward(p, 'log-jam', { wrongTries: 2 });
+  assert.equal(replayWorse.stars, 1);
+  assert.equal(replayWorse.bestStars, 3);
+  assert.equal(replayWorse.coinsEarned, 0);
+  assert.equal(p.coins, 30);
+  const second = applyPuzzleReward(p, 'well-wishes', { wrongTries: 1 });
+  assert.equal(second.stars, 2);
+  assert.equal(second.coinsEarned, 20);
+  assert.equal(p.coins, 50);
+  const improve = applyPuzzleReward(p, 'well-wishes', { wrongTries: 0 });
+  assert.equal(improve.stars, 3);
+  assert.equal(improve.coinsEarned, 10);
+  assert.equal(p.coins, 60);
+});
+
+test('solving all six puzzles earns Puzzle Pro', () => {
+  const p = blankProfile();
+  for (const puzzle of PUZZLES) applyPuzzleReward(p, puzzle.id, { wrongTries: 0 });
+  assert.ok(p.badges['puzzle-pro']);
+  assert.equal(p.coins, 180);
+});
+
+test('builder reward: first success pays 5 coins and earns Contraption Captain', () => {
+  const p = blankProfile();
+  const fail = applyBuilderReward(p, { success: false, boost: 1 });
+  assert.equal(fail.coinsEarned, 0);
+  assert.equal(p.builder.runs, 1);
+  assert.equal(p.builder.successes, 0);
+  const win = applyBuilderReward(p, { success: true, boost: 2 });
+  assert.equal(win.firstSuccess, true);
+  assert.equal(win.coinsEarned, 5);
+  assert.ok(win.newBadges.includes('contraption-captain'));
+  assert.equal(p.coins, 5);
+  assert.equal(p.builder.bestBoost, 2);
+  const again = applyBuilderReward(p, { success: true, boost: 4 });
+  assert.equal(again.coinsEarned, 0);
+  assert.equal(p.builder.bestBoost, 4);
+  assert.equal(p.coins, 5);
+});
+
+test('avatar shop: rejects when short on coins, then buys, equips and earns Style Star', () => {
+  const p = blankProfile();
+  const poor = buyOrEquipAvatarItem(p, 'hat:crown');
+  assert.equal(poor.ok, false);
+  assert.equal(poor.reason, 'coins');
+  assert.equal(poor.short, 20);
+  p.coins = 30;
+  const bought = buyOrEquipAvatarItem(p, 'hat:hardhat');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.purchased, true);
+  assert.equal(bought.coinsSpent, 15);
+  assert.equal(p.coins, 15);
+  assert.equal(p.avatar.hat, 'hardhat');
+  assert.ok(bought.newBadges.includes('style-star'));
+  const free = buyOrEquipAvatarItem(p, 'char:robo');
+  assert.equal(free.ok, true);
+  assert.equal(free.purchased, false);
+  assert.equal(free.coinsSpent, 0);
+  assert.equal(p.avatar.character, 'robo');
+  assert.equal(p.coins, 15);
+  const again = buyOrEquipAvatarItem(p, 'hat:hardhat');
+  assert.equal(again.purchased, false);
+  assert.equal(p.coins, 15);
+  assert.ok(ownsAvatarItem(p, AVATAR_ITEMS.find((i) => i.id === 'hat:hardhat')));
+  assert.equal(ownsAvatarItem(p, AVATAR_ITEMS.find((i) => i.id === 'hat:crown')), false);
+});
+
+test('finishing all six lessons earns Machine Master', () => {
+  const p = blankProfile();
+  for (const lesson of LESSONS) applyLessonReward(p, lesson.id, { score: 2, total: 3 });
+  assert.ok(p.badges['machine-master']);
+  assert.ok(p.badges['first-discovery']);
+  assert.equal(p.badges['quiz-whiz'], undefined);
+  assert.equal(evaluateBadges(p).length, 0);
+  assert.equal(p.coins, 30);
+});
+
+/* ---------- Summary ---------- */
+
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (failures.length) {
+  for (const f of failures) console.error(`- ${f.name}: ${f.message}`);
+  process.exit(1);
+}
