@@ -1,0 +1,4 @@
+# Test artifacts and local tooling (not part of the game)
+node_modules/
+tests/screens/
+*.log

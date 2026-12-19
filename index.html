@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Simple Machines Quest</title>
+  <meta name="description" content="A STEM adventure game for ages 6 to 10. Learn the six simple machines, solve puzzles, and build contraptions.">
+  <meta name="theme-color" content="#3B9EFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Machines Quest">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/home.css">
+  <link rel="stylesheet" href="./css/lessons.css">
+  <link rel="stylesheet" href="./css/puzzles.css">
+  <link rel="stylesheet" href="./css/builder.css">
+  <link rel="stylesheet" href="./css/rewards.css">
+  <link rel="stylesheet" href="./css/profiles.css">
+</head>
+<body>
+  <a class="skip-link" href="#screen">Skip to game</a>
+  <div id="app" class="app">
+    <header id="topbar" class="topbar" hidden></header>
+    <main id="screen" class="screen" tabindex="-1">
+      <div class="boot-splash">
+        <div class="boot-gear" aria-hidden="true">⚙</div>
+        <p>Waking up the workshop…</p>
+      </div>
+    </main>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation" hidden></nav>
+  </div>
+  <div id="overlay-root"></div>
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+  <div id="confetti-root" class="confetti-root" aria-hidden="true"></div>
+  <noscript>
+    <div class="noscript-card">Simple Machines Quest needs JavaScript turned on to play.</div>
+  </noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
