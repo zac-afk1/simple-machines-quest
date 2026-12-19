@@ -29,6 +29,7 @@ import { renderBuilderScreen } from './builder/builderScreen.js';
 import { renderRewardsScreen } from './rewards/rewardsScreen.js';
 import { renderProfiles } from './profiles/profiles.js';
 import { renderParent } from './profiles/parent.js';
+import * as gate from './profiles/gate.js';
 
 const appEl = document.getElementById('app');
 const topbarEl = document.getElementById('topbar');
@@ -286,6 +287,7 @@ window.SMQ = {
   getState,
   getActiveProfile,
   getAudioState: audio.getAudioState,
+  gate,
 };
 
 if ('serviceWorker' in navigator && window.location.protocol.indexOf('http') === 0) {
